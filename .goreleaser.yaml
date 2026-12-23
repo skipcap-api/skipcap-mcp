@@ -1,0 +1,49 @@
+version: 2
+
+project_name: skipcap-mcp
+
+builds:
+  - id: skipcap-mcp
+    binary: skipcap-mcp
+    main: .
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - darwin
+      - linux
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ignore:
+      - goos: windows
+        goarch: arm64
+    ldflags:
+      - -s -w -X main.version={{.Tag}} -X main.commit={{.ShortCommit}}
+
+archives:
+  - id: default
+    ids:
+      - skipcap-mcp
+    name_template: "skipcap-mcp_{{.Version}}_{{.Os}}_{{.Arch}}"
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    files:
+      - LICENSE
+      - README.md
+      - CHANGELOG.md
+
+checksum:
+  name_template: "checksums.txt"
+  algorithm: sha256
+
+release:
+  github:
+    owner: skipcap-api
+    name: skipcap-mcp
+  draft: false
+  prerelease: auto

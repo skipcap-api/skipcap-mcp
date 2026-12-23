@@ -1,0 +1,78 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  release:
+    name: Build and publish release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Verify Go and launcher tests
+        run: |
+          go vet ./...
+          go test -count=1 -skip '^TestCallModel$' ./...
+          node --test npm/skipcap-mcp/test/launcher.test.mjs
+
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Stage npm packages, .mcpb bundle, server.json, and checksums
+        run: |
+          node scripts/stage-release-artifacts.mjs \
+            --dist dist \
+            --version "${GITHUB_REF_NAME}" \
+            --tag "${GITHUB_REF_NAME}"
+
+      - name: Upload .mcpb, server.json, and updated checksums.txt
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${GITHUB_REF_NAME}" \
+            dist/skipcap-mcp.mcpb \
+            dist/server.json \
+            dist/checksums.txt \
+            --clobber
+
+      - name: Publish npm packages when NPM_TOKEN is configured
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "NPM_TOKEN secret is not set; skipping npm publish."
+            exit 0
+          fi
+          for pkg in \
+            skipcap-mcp-darwin-arm64 \
+            skipcap-mcp-darwin-x64 \
+            skipcap-mcp-linux-x64 \
+            skipcap-mcp-linux-arm64 \
+            skipcap-mcp-win32-x64 \
+            skipcap-mcp; do
+            (cd "dist/npm/${pkg}" && npm publish --access public --provenance)
+          done

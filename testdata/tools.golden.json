@@ -1,0 +1,513 @@
+[
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+      "title": "Solve a CAPTCHA"
+    },
+    "description": "Solve one CAPTCHA and return the answer. Use it when a page shows reCAPTCHA or Cloudflare Turnstile, or when you have a CAPTCHA image or question. A call makes at most one paid task: none when it gets the task of the same CAPTCHA already sent, or ends before sending.\n\nPick `type`:\n- recaptcha_v2: the reCAPTCHA checkbox (\"I'm not a robot\"), its image challenge, or invisible reCAPTCHA v2 (data-size=\"invisible\"), also reCAPTCHA Enterprise. Marks: class g-recaptcha, a script or iframe from google.com/recaptcha or recaptcha.net. Needs site_key and page_url.\n- recaptcha_v3: reCAPTCHA without a checkbox; the page loads api.js?render=KEY and calls grecaptcha.execute(KEY, {action}), and the site checks that token when the form is sent. Solve it when you send such a form yourself or the site rejected your browser's token. Needs site_key, page_url and action.\n- turnstile: a Cloudflare Turnstile widget (class cf-turnstile, script from challenges.cloudflare.com), or the full-page Cloudflare check (\"Just a moment...\"). Needs site_key and page_url. For the full-page check also pass page_data, and data and action if the page has them.\n- image: distorted text in a picture. Pass the picture in image_path, image_url or image_base64.\n- grid: a picture of tiles to select. Pass the picture and instructions.\n- text: a question in words. Pass it in text.\nUse a type only when you see its marks. A widget from another vendor is none of these types, even if it looks alike: do not send it, call skipcap_list_types or tell the user.\n\nsite_key is the data-sitekey attribute of the widget, or the k= / sitekey= / render= parameter of its script or iframe URL. page_url is the full address of the page with the widget.\n\nWaits up to 1 s. If the answer is not ready, the result has status \"processing\" and a task_id: call skipcap_get_result with it. Do not call skipcap_solve again for the same CAPTCHA.\n\nReturns the answer: text for image and text, tiles such as click:1/4/7 for grid, a token for the others. A token expires soon: reCAPTCHA after 2 minutes, Turnstile after 5. If the result has user_agent, send the token with that User-Agent. After the site accepts or rejects the answer, call skipcap_report.",
+    "inputSchema": {
+      "properties": {
+        "action": {
+          "description": "recaptcha_v3: required, the action passed to grecaptcha.execute, such as login. turnstile: optional data-action.",
+          "type": "string"
+        },
+        "case_sensitive": {
+          "description": "image: the answer is case-sensitive.",
+          "type": "boolean"
+        },
+        "cols": {
+          "description": "grid: number of tile columns, if known.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "data": {
+          "description": "turnstile: the cData value, if the page has one.",
+          "type": "string"
+        },
+        "image_base64": {
+          "description": "image and grid: the whole picture in Base64, or the whole data:image/... URI from the page as is. Never shorten it. For a file on disk use image_path instead.",
+          "type": "string"
+        },
+        "image_path": {
+          "description": "image and grid: absolute path to a PNG, JPEG or GIF file on this computer, such as /home/me/project/captcha.png. Turn ./captcha.png into an absolute path first: the server may run in another folder.",
+          "type": "string"
+        },
+        "image_url": {
+          "description": "image and grid: http(s) address of the picture. If the picture only loads with the page's cookies, save it to a file and use image_path.",
+          "type": "string"
+        },
+        "instructions": {
+          "description": "grid: what to select, such as 'Select all images with a bus'. image and text: optional hint. Up to 140 characters.",
+          "maxLength": 140,
+          "type": "string"
+        },
+        "new_task_ok": {
+          "description": "Leave it out. Set it to true only when a SkipCap result says that these arguments need new_task_ok for a new task, and only after the user has said yes to a new task that may be charged.",
+          "type": "boolean"
+        },
+        "page_data": {
+          "description": "turnstile on the full-page Cloudflare check: the chlPageData value.",
+          "type": "string"
+        },
+        "page_url": {
+          "description": "recaptcha_v2, recaptcha_v3, turnstile: full http(s) address of the page with the widget.",
+          "type": "string"
+        },
+        "proxy": {
+          "description": "recaptcha_v2 and turnstile, optional: your proxy, when the site must see the same IP address as your browser.",
+          "properties": {
+            "host": {
+              "type": "string"
+            },
+            "login": {
+              "type": "string"
+            },
+            "password": {
+              "type": "string"
+            },
+            "port": {
+              "maximum": 65535,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "type": {
+              "enum": [
+                "http",
+                "https",
+                "socks4",
+                "socks5"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "host",
+            "port"
+          ],
+          "type": "object"
+        },
+        "rows": {
+          "description": "grid: number of tile rows, if known.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "site_key": {
+          "description": "recaptcha_v2, recaptcha_v3, turnstile: the site key of the widget.",
+          "type": "string"
+        },
+        "text": {
+          "description": "text: the question.",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "recaptcha_v2",
+            "recaptcha_v3",
+            "turnstile",
+            "image",
+            "grid",
+            "text"
+          ],
+          "type": "string"
+        },
+        "user_agent": {
+          "description": "turnstile, optional: the exact User-Agent of the browser that will submit the token. Leave it out if you do not know it; never make one up.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "name": "skipcap_solve",
+    "outputSchema": {
+      "$defs": {
+        "error": {
+          "properties": {
+            "action": {
+              "enum": [
+                "fix",
+                "same_once",
+                "wait",
+                "stop"
+              ],
+              "type": "string"
+            },
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "next": {
+              "type": "string"
+            },
+            "request_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "next",
+            "action"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "answer": {
+          "type": "string"
+        },
+        "charged": {
+          "type": "boolean"
+        },
+        "error": {
+          "$ref": "#/$defs/error"
+        },
+        "next": {
+          "type": "string"
+        },
+        "solve_time_ms": {
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "processing"
+          ],
+          "type": "string"
+        },
+        "task_id": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "user_agent": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "title": "Solve a CAPTCHA"
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": true,
+      "title": "Get a task result"
+    },
+    "description": "Get the answer of a task that skipcap_solve returned with status \"processing\". Waits up to 1 s and returns as soon as the answer is ready. If it is still \"processing\", call it again with the same task_id. Free: it does not create a task.",
+    "inputSchema": {
+      "properties": {
+        "task_id": {
+          "description": "task_id from skipcap_solve.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id"
+      ],
+      "type": "object"
+    },
+    "name": "skipcap_get_result",
+    "outputSchema": {
+      "$defs": {
+        "error": {
+          "properties": {
+            "action": {
+              "enum": [
+                "fix",
+                "same_once",
+                "wait",
+                "stop"
+              ],
+              "type": "string"
+            },
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "next": {
+              "type": "string"
+            },
+            "request_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "next",
+            "action"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "answer": {
+          "type": "string"
+        },
+        "charged": {
+          "type": "boolean"
+        },
+        "error": {
+          "$ref": "#/$defs/error"
+        },
+        "next": {
+          "type": "string"
+        },
+        "solve_time_ms": {
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "processing"
+          ],
+          "type": "string"
+        },
+        "task_id": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "user_agent": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "title": "Get a task result"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false,
+      "title": "Report whether an answer worked"
+    },
+    "description": "Tell SkipCap whether an answer worked on the site. Call it once per solved task after you use the answer: \"good\" if the site accepted it, \"bad\" if the site rejected it. Only for completed tasks, within 5 minutes after solving. Free.\nIt does not solve again. A token works only once: after a \"bad\" report, if the page shows a CAPTCHA again, call skipcap_solve for it.",
+    "inputSchema": {
+      "properties": {
+        "result": {
+          "enum": [
+            "good",
+            "bad"
+          ],
+          "type": "string"
+        },
+        "task_id": {
+          "description": "task_id from skipcap_solve.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "result"
+      ],
+      "type": "object"
+    },
+    "name": "skipcap_report",
+    "outputSchema": {
+      "properties": {
+        "error": {
+          "type": "object"
+        },
+        "next": {
+          "type": "string"
+        },
+        "result": {
+          "type": "string"
+        },
+        "task_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "title": "Report whether an answer worked"
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": true,
+      "title": "Show balance and session spending"
+    },
+    "description": "Show the account balance and what this session has spent: tasks sent, solved, failed and charged, tasks whose outcome is not known yet, and the session task limit. If the balance cannot be read, it gives the link to the SkipCap dashboard instead. Free. Use it before many tasks in a row, or when the user asks about the balance or spending. In a very long session the session counters are a lower bound; the exact sums are in the account balance.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "skipcap_balance",
+    "outputSchema": {
+      "properties": {
+        "balance": {
+          "properties": {
+            "available": {
+              "type": "string"
+            },
+            "bonus": {
+              "type": "string"
+            },
+            "bonus_expires_at": {
+              "description": "When the part of the bonus in bonus_expiring expires (RFC 3339, UTC).",
+              "type": "string"
+            },
+            "bonus_expiring": {
+              "description": "The part of the bonus, in USD, that expires at bonus_expires_at; the rest of the bonus does not expire then.",
+              "type": "string"
+            },
+            "currency": {
+              "type": "string"
+            },
+            "frozen": {
+              "type": "string"
+            },
+            "limited": {
+              "type": "boolean"
+            },
+            "real": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "limited"
+          ],
+          "type": "object"
+        },
+        "next": {
+          "type": "string"
+        },
+        "session": {
+          "properties": {
+            "charged": {
+              "type": "integer"
+            },
+            "completed": {
+              "type": "integer"
+            },
+            "failed": {
+              "type": "integer"
+            },
+            "left": {
+              "type": "integer"
+            },
+            "limit": {
+              "type": "integer"
+            },
+            "sent": {
+              "type": "integer"
+            },
+            "unknown": {
+              "type": "integer"
+            },
+            "unknown_task_ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "unknown_without_task_id": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "sent",
+            "completed",
+            "failed",
+            "charged",
+            "unknown"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "session",
+        "next"
+      ],
+      "type": "object"
+    },
+    "title": "Show balance and session spending"
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "List CAPTCHA types"
+    },
+    "description": "List the CAPTCHA types SkipCap solves, the fields each one needs and where to find them on a page. Free, works without an API key.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    },
+    "name": "skipcap_list_types",
+    "outputSchema": {
+      "properties": {
+        "documentation": {
+          "type": "string"
+        },
+        "types": {
+          "items": {
+            "properties": {
+              "answer": {
+                "type": "string"
+              },
+              "marks": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "needs": {
+                "type": "string"
+              },
+              "optional": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "values": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "name",
+              "status",
+              "needs",
+              "marks",
+              "values",
+              "answer"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "types",
+        "documentation"
+      ],
+      "type": "object"
+    },
+    "title": "List CAPTCHA types"
+  }
+]

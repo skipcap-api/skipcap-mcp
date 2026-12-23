@@ -1,0 +1,124 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// pauseHolder keeps the Retry-After of the last answer of one tool call: the
+// Go SDK does not return it, and the error text names the pause.
+type pauseHolder struct {
+	mu      sync.Mutex
+	seconds int
+}
+
+func (p *pauseHolder) get() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.seconds
+}
+
+type pauseKey struct{}
+
+func withPauseHolder(ctx context.Context) (context.Context, *pauseHolder) {
+	holder := &pauseHolder{}
+	return context.WithValue(ctx, pauseKey{}, holder), holder
+}
+
+// keyTerm is the safe term of the Idempotency-Key of one submit by the
+// calendar. The deadline of a context runs on the monotonic clock, which stops
+// while a Mac sleeps, so each HTTP attempt checks the calendar again.
+type keyTerm struct {
+	key    string
+	until  time.Time
+	now    func() time.Time
+	cancel context.CancelCauseFunc
+}
+
+type keyTermKey struct{}
+
+var errKeyExpired = errors.New("the safe term of the Idempotency-Key has ended")
+
+// withKeyTerm: no attempt with key goes out once until has passed by now.
+func withKeyTerm(ctx context.Context, key string, until time.Time, now func() time.Time) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancelCause(ctx)
+	ctx = context.WithValue(ctx, keyTermKey{}, &keyTerm{key: key, until: until, now: now, cancel: cancel})
+	return ctx, func() { cancel(context.Canceled) }
+}
+
+// apiTransport sends the User-Agent of this server and notes Retry-After.
+type apiTransport struct {
+	base      http.RoundTripper
+	userAgent string
+}
+
+// ended reports whether the term has passed; then it cancels the submit first,
+// so the SDK stops instead of trying again.
+func (k *keyTerm) ended() bool {
+	if k.now().Before(k.until) {
+		return false
+	}
+	k.cancel(errKeyExpired)
+	return true
+}
+
+func (t *apiTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	term, ok := req.Context().Value(keyTermKey{}).(*keyTerm)
+	ok = ok && req.Header.Get("Idempotency-Key") == term.key
+	if ok && term.ended() {
+		return nil, errKeyExpired
+	}
+	clone := req.Clone(req.Context())
+	clone.Header.Set("User-Agent", t.userAgent)
+	if ok && clone.GetBody != nil {
+		// http.Transport repeats a request with an Idempotency-Key on its own
+		// after a reused connection broke; it takes the body again from here.
+		getBody := clone.GetBody
+		clone.GetBody = func() (io.ReadCloser, error) {
+			if term.ended() {
+				return nil, errKeyExpired
+			}
+			return getBody()
+		}
+	}
+	resp, err := t.base.RoundTrip(clone)
+	if err != nil {
+		return resp, err
+	}
+	if holder, ok := req.Context().Value(pauseKey{}).(*pauseHolder); ok {
+		if seconds, err := strconv.Atoi(strings.TrimSpace(resp.Header.Get("Retry-After"))); err == nil && seconds > 0 {
+			holder.mu.Lock()
+			holder.seconds = seconds
+			holder.mu.Unlock()
+		}
+	}
+	return resp, nil
+}
+
+// newAPIClient mirrors the HTTP client of the Go SDK, which WithHTTPClient replaces.
+func newAPIClient(userAgent string) *http.Client {
+	dialer := &net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}
+	return &http.Client{
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		Transport: &apiTransport{
+			userAgent: userAgent,
+			base: &http.Transport{
+				Proxy:                 http.ProxyFromEnvironment,
+				DialContext:           dialer.DialContext,
+				ForceAttemptHTTP2:     true,
+				MaxIdleConns:          100,
+				MaxIdleConnsPerHost:   100,
+				IdleConnTimeout:       90 * time.Second,
+				TLSHandshakeTimeout:   5 * time.Second,
+				ExpectContinueTimeout: time.Second,
+			},
+		},
+	}
+}

@@ -1,0 +1,255 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"net/url"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	skipcap "github.com/skipcap-api/skipcap-go"
+)
+
+// flexInt takes 4 and "4": weak agents send numbers as strings. set tells a
+// given 0 from a missing field; "" and null count as missing.
+type flexInt struct {
+	n   int
+	set bool
+}
+
+func (v *flexInt) UnmarshalJSON(data []byte) error {
+	text := strings.Trim(strings.TrimSpace(string(data)), `"`)
+	if text == "" || text == "null" {
+		*v = flexInt{}
+		return nil
+	}
+	n, err := strconv.Atoi(text)
+	if err != nil {
+		return errors.New("not a whole number")
+	}
+	*v = flexInt{n: n, set: true}
+	return nil
+}
+
+// MarshalJSON keeps rows and cols in the fingerprint of a call.
+func (v flexInt) MarshalJSON() ([]byte, error) {
+	if !v.set {
+		return []byte("null"), nil
+	}
+	return []byte(strconv.Itoa(v.n)), nil
+}
+
+type proxyArgs struct {
+	Type     string  `json:"type"`
+	Host     string  `json:"host"`
+	Port     flexInt `json:"port"`
+	Login    string  `json:"login"`
+	Password string  `json:"password"`
+}
+
+type solveArgs struct {
+	Type          string          `json:"type"`
+	SiteKey       string          `json:"site_key"`
+	PageURL       string          `json:"page_url"`
+	Action        string          `json:"action"`
+	Data          string          `json:"data"`
+	PageData      string          `json:"page_data"`
+	UserAgent     string          `json:"user_agent"`
+	Proxy         json.RawMessage `json:"proxy"`
+	ImagePath     string          `json:"image_path"`
+	ImageURL      string          `json:"image_url"`
+	ImageBase64   string          `json:"image_base64"`
+	Instructions  string          `json:"instructions"`
+	Rows          flexInt         `json:"rows"`
+	Cols          flexInt         `json:"cols"`
+	Text          string          `json:"text"`
+	CaseSensitive bool            `json:"case_sensitive"`
+	NewTaskOK     bool            `json:"new_task_ok"`
+}
+
+var solveFields = []string{
+	"type", "site_key", "page_url", "action", "data", "page_data", "user_agent", "proxy",
+	"image_path", "image_url", "image_base64", "instructions", "rows", "cols", "text", "case_sensitive",
+	"new_task_ok",
+}
+
+var captchaTypes = []string{"recaptcha_v2", "recaptcha_v3", "turnstile", "image", "grid", "text"}
+
+// fieldTypes: the types each optional field belongs to (server-behavior.md §6).
+var fieldTypes = map[string][]string{
+	"site_key":       {"recaptcha_v2", "recaptcha_v3", "turnstile"},
+	"page_url":       {"recaptcha_v2", "recaptcha_v3", "turnstile"},
+	"action":         {"recaptcha_v3", "turnstile"},
+	"data":           {"turnstile"},
+	"page_data":      {"turnstile"},
+	"user_agent":     {"turnstile"},
+	"proxy":          {"recaptcha_v2", "turnstile"},
+	"image_path":     {"image", "grid"},
+	"image_url":      {"image", "grid"},
+	"image_base64":   {"image", "grid"},
+	"instructions":   {"image", "grid", "text"},
+	"rows":           {"grid"},
+	"cols":           {"grid"},
+	"text":           {"text"},
+	"case_sensitive": {"image"},
+}
+
+func parseSolveArgs(raw json.RawMessage) (solveArgs, *toolError) {
+	var args solveArgs
+	if problem := decodeStrict(raw, func(d *json.Decoder) error { return d.Decode(&args) }, solveFields...); problem != nil {
+		return args, problem
+	}
+	trim := []*string{&args.Type, &args.SiteKey, &args.PageURL, &args.Action, &args.Data, &args.PageData,
+		&args.UserAgent, &args.ImagePath, &args.ImageURL, &args.Instructions, &args.Text}
+	for _, field := range trim {
+		*field = strings.TrimSpace(*field)
+	}
+	args.Type = strings.ToLower(args.Type)
+	return args, nil
+}
+
+// given returns the names of the fields that carry a value; an empty string
+// counts as not given.
+func (a solveArgs) given() []string {
+	values := map[string]bool{
+		"site_key":       a.SiteKey != "",
+		"page_url":       a.PageURL != "",
+		"action":         a.Action != "",
+		"data":           a.Data != "",
+		"page_data":      a.PageData != "",
+		"user_agent":     a.UserAgent != "",
+		"proxy":          hasProxy(a.Proxy),
+		"image_path":     a.ImagePath != "",
+		"image_url":      a.ImageURL != "",
+		"image_base64":   strings.TrimSpace(a.ImageBase64) != "",
+		"instructions":   a.Instructions != "",
+		"rows":           a.Rows.set,
+		"cols":           a.Cols.set,
+		"text":           a.Text != "",
+		"case_sensitive": a.CaseSensitive,
+	}
+	var names []string
+	for _, name := range solveFields {
+		if values[name] {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+func hasProxy(raw json.RawMessage) bool {
+	text := strings.TrimSpace(string(raw))
+	return text != "" && text != "null" && text != "{}" && text != `""`
+}
+
+var required = map[string][]string{
+	"recaptcha_v2": {"site_key", "page_url"},
+	"recaptcha_v3": {"site_key", "page_url", "action"},
+	"turnstile":    {"site_key", "page_url"},
+	"grid":         {"instructions"},
+	"text":         {"text"},
+}
+
+// validate checks the fields of the type before any task (server-behavior.md §6).
+func (a solveArgs) validate() *toolError {
+	if a.Type == "" {
+		return errArguments("type is missing; pass one of " + fieldList(captchaTypes) + ".")
+	}
+	if !slices.Contains(captchaTypes, a.Type) {
+		return errArguments(`type "` + a.Type + `" is not one of ` + fieldList(captchaTypes) + ". A widget of another vendor cannot be solved.")
+	}
+	given := a.given()
+	for _, name := range given {
+		if !slices.Contains(fieldTypes[name], a.Type) {
+			return errArguments(name + " is a field of " + fieldList(fieldTypes[name]) + ", not of " + a.Type + "; leave it out.")
+		}
+	}
+	var missing []string
+	for _, name := range required[a.Type] {
+		if !slices.Contains(given, name) {
+			missing = append(missing, name)
+		}
+	}
+	if len(missing) > 0 {
+		return errArguments(a.Type + " needs " + fieldList(missing) + ".")
+	}
+	if a.Type == "image" || a.Type == "grid" {
+		images := 0
+		for _, name := range []string{"image_path", "image_url", "image_base64"} {
+			if slices.Contains(given, name) {
+				images++
+			}
+		}
+		if images != 1 {
+			return errArguments(a.Type + " needs exactly one of image_path, image_url and image_base64.")
+		}
+	}
+	if utf8.RuneCountInString(a.Instructions) > 140 {
+		return errArguments("instructions are longer than 140 characters.")
+	}
+	if (a.Rows.set && a.Rows.n < 1) || (a.Cols.set && a.Cols.n < 1) {
+		return errArguments("rows and cols must be 1 or more; leave them out if you do not know them.")
+	}
+	if a.PageURL != "" {
+		page, err := url.Parse(a.PageURL)
+		if err != nil || (page.Scheme != "http" && page.Scheme != "https") || page.Hostname() == "" {
+			return errArguments("page_url must be the full address of the page, starting with https:// or http:// and a host.")
+		}
+	}
+	if _, err := a.proxy(); err != nil {
+		return err
+	}
+	return checkSiteKey(a.Type, a.SiteKey)
+}
+
+func (a solveArgs) proxy() (*skipcap.TaskProxy, *toolError) {
+	if !hasProxy(a.Proxy) {
+		return nil, nil
+	}
+	var p proxyArgs
+	decoder := json.NewDecoder(bytes.NewReader(a.Proxy))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&p) != nil {
+		return nil, errArguments(`proxy must be an object {"type", "host", "port", "login", "password"}, not a URL string; split socks5://login:password@host:port into these fields.`)
+	}
+	p.Type = strings.ToLower(strings.TrimSpace(p.Type))
+	switch {
+	case !slices.Contains([]string{"http", "https", "socks4", "socks5"}, p.Type):
+		return nil, errArguments("proxy.type must be http, https, socks4 or socks5.")
+	case strings.TrimSpace(p.Host) == "":
+		return nil, errArguments("proxy.host is missing.")
+	case p.Port.n < 1 || p.Port.n > 65535:
+		return nil, errArguments("proxy.port must be from 1 to 65535.")
+	case (p.Login == "") != (p.Password == ""):
+		return nil, errArguments("proxy.login and proxy.password go together: pass both or neither.")
+	}
+	return &skipcap.TaskProxy{Type: p.Type, Host: strings.TrimSpace(p.Host), Port: p.Port.n, Login: p.Login, Password: p.Password}, nil
+}
+
+var uuidKey = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
+// checkSiteKey stops a widget of another vendor or of the other kind before a
+// paid task (server-behavior.md §7).
+func checkSiteKey(captchaType, key string) *toolError {
+	if key == "" {
+		return nil
+	}
+	if uuidKey.MatchString(key) {
+		return errForeignSiteKey()
+	}
+	turnstileKey := len(key) >= 2 && strings.Contains("0123", key[:1]) && key[1] == 'x'
+	if turnstileKey && len(key) == 2 {
+		return errArguments(`site_key "` + key + `" is cut short; copy the whole data-sitekey value from the page.`)
+	}
+	switch {
+	case turnstileKey && strings.HasPrefix(captchaType, "recaptcha"):
+		return errOtherKind("Cloudflare Turnstile", "turnstile")
+	case strings.HasPrefix(key, "6L") && captchaType == "turnstile":
+		return errOtherKind("reCAPTCHA", "recaptcha_v2 or recaptcha_v3")
+	}
+	return nil
+}

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.skipcap/skipcap",
+  "title": "SkipCap",
+  "description": "Solve reCAPTCHA, Cloudflare Turnstile, image, grid, and text CAPTCHAs via SkipCap.",
+  "repository": {
+    "url": "https://github.com/skipcap-api/skipcap-mcp",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "skipcap-mcp",
+      "version": "0.1.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "SKIPCAP_API_KEY",
+          "description": "API key from the SkipCap dashboard.",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    },
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/skipcap-api/skipcap-mcp/releases/download/v0.1.0/skipcap-mcp.mcpb",
+      "version": "0.1.0",
+      "fileSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "SKIPCAP_API_KEY",
+          "description": "API key from the SkipCap dashboard.",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

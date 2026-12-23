@@ -1,0 +1,97 @@
+# SkipCap
+
+> SkipCap solves CAPTCHAs and other bot checks through one REST API.
+
+- Website: https://skipcap.io/en
+- API: https://api.skipcap.io
+
+## Types
+
+Every type SkipCap solves, with its status. The same list as JSON: https://skipcap.io/agent-docs/capabilities.json
+
+- Cloudflare Turnstile (`turnstile_standalone`): Available. Task type `turnstile`.
+- Grid CAPTCHA (`grid_captcha`): Available. Task type `grid`.
+- reCAPTCHA v2 (including Enterprise) (`recaptcha_v2`): Available. Task type `recaptcha_v2`.
+- reCAPTCHA v3 (including Enterprise) (`recaptcha_v3`): Available. Task type `recaptcha_v3`.
+- Text CAPTCHA (`text_captcha`): Available. Task type `text`.
+- Image CAPTCHA (`normal_image`): Available. Task type `image`.
+- Akamai Bot Manager (`akamai`): On request.
+
+Some types are available on request. To get access, email support@skipcap.io with your account email, the type you need, the sites and the approximate volume.
+
+## Type pages
+
+- [Cloudflare](https://skipcap.io/en/captcha-solver-api/turnstile) (Available): A Cloudflare CAPTCHA solver API for Turnstile: send the sitekey and page URL, get a token. The same task passes the “Just a moment…” challenge page.
+- [reCAPTCHA](https://skipcap.io/en/captcha-solver-api/recaptcha) (Available): reCAPTCHA v2, v3 and Enterprise through an API: send a v2 image grid and get the tiles to click, or send the site key and page URL and get a token.
+- [Text CAPTCHA](https://skipcap.io/en/captcha-solver-api/text-captcha) (Available): Send a text CAPTCHA question to the API as plain text and get the answer in the same response. Questions in other languages work too.
+- [Image CAPTCHA](https://skipcap.io/en/captcha-solver-api/image-captcha) (Available): Send a CAPTCHA image in base64 and get its text back. A captcha OCR API for distorted letters and digits; with calc, math CAPTCHAs return the result.
+- [Akamai Bot Manager](https://skipcap.io/en/captcha-solver-api/akamai) (On request): How to tell that a site runs Akamai Bot Manager by the _abck cookie and “Access Denied” pages, which checks SkipCap covers and how to get access.
+
+## Get started
+
+### 1. Sign in with Google
+
+No separate password: your Google account is enough.
+
+- [Sign in](https://skipcap.io/en/sign-in)
+
+### 2. Create an API token
+
+After you sign in, create an API token in the dashboard. The token is shown only once, so copy and save it right away. Never send your token to support.
+
+- [Open the dashboard](https://skipcap.io/en/dashboard)
+
+### 3. Send a task and get the answer
+
+Send the task to `POST /api/solve`: the server holds the request until the task is finished and returns the answer in the same response, the fastest way to get it. Put your API token from the dashboard in place of `YOUR_API_TOKEN`. If the task is solved, the response has the status `completed` and the answer in `answer`; if not, the status `failed` and a code in `error`. The `billing` field of a finished task shows whether it was charged to your balance: `charged: true` if it was, `false` if not.
+
+```sh
+curl https://api.skipcap.io/api/solve \
+  -H "Authorization: Bearer YOUR_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "type": "text",
+    "text": "What is 5 + 3?"
+  }'
+```
+
+Response:
+
+```json
+{
+  "task_id": "20261020153045.123456789",
+  "status": "completed",
+  "answer": "8",
+  "billing": {
+    "charged": true
+  }
+}
+```
+
+### 4. Long tasks: wait for the same task
+
+If the server stops waiting before the task is finished, `POST /api/solve` returns HTTP 504 with `solve_timeout` and the `task_id`. Request `GET /api/result` with that `task_id` and `wait=60` right away: the server answers as soon as `status` is `completed` or `failed`, or after 60 seconds with the status `processing`; then send the same request again at once. An `image`, `text` or `grid` task is closed as `failed` with `solve_timeout` at that point, and `GET /api/result` returns that. If you need the `task_id` before the answer, send the task to `POST /api/submit`: it returns the `task_id` with the status `processing` at once, and the result comes the same way, with `wait=60`. Without `wait`, `GET /api/result` returns the current state at once. To send `POST /api/submit` or `POST /api/solve` again after a lost connection without a second task, repeat it with the same `Idempotency-Key` header, such as a UUID. The finished response is the same as in step 3; error codes are explained in [Troubleshooting](https://skipcap.io/docs/troubleshooting.md).
+
+### 5. Tell us whether the answer worked
+
+Once you have used the answer on your site, send `POST /api/report` with the `task_id` and `result`: `bad` if the site rejected the answer, `good` if it accepted it, for example `{"task_id": "...", "result": "bad"}`. Reports are accepted within 5 minutes after the task is solved. They show us answers that sites reject.
+
+## Documentation
+
+- [Quick start](https://skipcap.io/docs/getting-started.md): CAPTCHA solver API quick start
+- [reCAPTCHA in Python](https://skipcap.io/docs/recaptcha-python.md): A Python guide with requests: find the reCAPTCHA site key, send the task, wait for the token, put it into g-recaptcha-response and handle the errors.
+- [Turnstile in Python](https://skipcap.io/docs/turnstile-python.md): A Python guide with requests: find the Turnstile sitekey, send the task, wait for the token, use it in cf-turnstile-response and solve the “Just a moment…” page.
+- [CAPTCHA in Node.js](https://skipcap.io/docs/captcha-nodejs.md): A Node.js guide with the built-in fetch: get reCAPTCHA v2, v3 and Cloudflare Turnstile tokens from the API, handle the errors and send the token with the form.
+- [CAPTCHA in Selenium](https://skipcap.io/docs/captcha-selenium.md): Selenium with Python: take the site key from the open page, get a reCAPTCHA or Turnstile token through the API, put it into the page, call the callback, submit.
+- [CAPTCHA in Playwright](https://skipcap.io/docs/captcha-playwright.md): Playwright for Python: take the site key from the open page, get a reCAPTCHA or Turnstile token through the API, put it into the page, call the callback, submit.
+- [reCAPTCHA v3](https://skipcap.io/docs/recaptcha-v3.md): Get reCAPTCHA v3 and Enterprise score tokens through an API: find the site key and the action, send the task, wait for the token. cURL, Python, JS, Go and Rust.
+- [Cloudflare challenge page](https://skipcap.io/docs/cloudflare-challenge.md): Solve the Cloudflare “Just a moment…” page through an API: capture turnstile.render in your browser, send a turnstile task with page_data, return the token.
+- [MCP server](https://skipcap.io/docs/mcp.md): Connect the SkipCap MCP server to Claude Code, Codex, Cursor, Claude Desktop, or VS Code to solve reCAPTCHA, Turnstile, and image CAPTCHAs.
+- [Troubleshooting](https://skipcap.io/docs/troubleshooting.md): API error codes: what they mean and what to do
+- [OpenAPI](https://skipcap.io/openapi/public-v1.yaml): every operation, field and response of the API
+- [Capabilities](https://skipcap.io/agent-docs/capabilities.json): every type and its status as JSON
+- [Pricing](https://skipcap.io/en/pricing): pay-as-you-go USD prices per 1000 tasks and cost calculator
+
+## Acceptable use
+
+You alone decide which websites, applications and systems you use SkipCap with and how, and you are fully responsible for that use. We do not and cannot control how you use the Service, and we do not check whether you hold any rights or permissions. Using SkipCap in violation of applicable law is prohibited. Full rules: [Acceptable Use Policy](https://skipcap.io/en/aup).

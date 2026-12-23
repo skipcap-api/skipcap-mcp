@@ -1,0 +1,53 @@
+{
+  "manifest_version": "0.3",
+  "name": "skipcap-mcp",
+  "display_name": "SkipCap",
+  "version": "0.1.0",
+  "description": "Solve reCAPTCHA, Cloudflare Turnstile, image, grid, and text CAPTCHAs via SkipCap.",
+  "author": {
+    "name": "SkipCap",
+    "email": "support@skipcap.io",
+    "url": "https://skipcap.io"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/skipcap-api/skipcap-mcp"
+  },
+  "homepage": "https://skipcap.io",
+  "license": "MIT",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/linux-launcher.sh",
+    "mcp_config": {
+      "command": "${__dirname}/server/linux-launcher.sh",
+      "args": [],
+      "env": {
+        "SKIPCAP_API_KEY": "${user_config.api_key}"
+      },
+      "platform_overrides": {
+        "darwin": {
+          "command": "${__dirname}/server/darwin-launcher.sh"
+        },
+        "win32": {
+          "command": "${__dirname}/server/skipcap-mcp-windows-amd64.exe"
+        }
+      }
+    }
+  },
+  "user_config": {
+    "api_key": {
+      "type": "string",
+      "title": "SkipCap API key",
+      "description": "API key from your SkipCap dashboard.",
+      "sensitive": true,
+      "required": true
+    }
+  },
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ]
+  }
+}

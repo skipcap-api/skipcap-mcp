@@ -1,0 +1,4 @@
+# Local builds; releases are built by the release step, never committed.
+/skipcap-mcp
+/skipcap-mcp.exe
+/dist/

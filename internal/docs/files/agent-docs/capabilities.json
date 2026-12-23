@@ -1,0 +1,54 @@
+{
+  "documentation": "https://skipcap.io/llms.txt",
+  "capabilities": [
+    {
+      "id": "turnstile_standalone",
+      "name": "Cloudflare Turnstile",
+      "status": "available",
+      "operation": "POST /api/solve",
+      "task_type": "turnstile"
+    },
+    {
+      "id": "grid_captcha",
+      "name": "Grid CAPTCHA",
+      "status": "available",
+      "operation": "POST /api/solve",
+      "task_type": "grid"
+    },
+    {
+      "id": "recaptcha_v2",
+      "name": "reCAPTCHA v2 (including Enterprise)",
+      "status": "available",
+      "operation": "POST /api/solve",
+      "task_type": "recaptcha_v2"
+    },
+    {
+      "id": "recaptcha_v3",
+      "name": "reCAPTCHA v3 (including Enterprise)",
+      "status": "available",
+      "operation": "POST /api/solve",
+      "task_type": "recaptcha_v3"
+    },
+    {
+      "id": "text_captcha",
+      "name": "Text CAPTCHA",
+      "status": "available",
+      "operation": "POST /api/solve",
+      "task_type": "text"
+    },
+    {
+      "id": "normal_image",
+      "name": "Image CAPTCHA",
+      "status": "available",
+      "operation": "POST /api/solve",
+      "task_type": "image"
+    },
+    {
+      "id": "akamai",
+      "name": "Akamai Bot Manager",
+      "status": "beta",
+      "operation": null,
+      "task_type": null
+    }
+  ]
+}

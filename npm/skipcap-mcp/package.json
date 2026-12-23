@@ -1,0 +1,31 @@
+{
+  "name": "skipcap-mcp",
+  "version": "0.1.0",
+  "mcpName": "io.skipcap/skipcap",
+  "description": "Solve reCAPTCHA, Cloudflare Turnstile, image, grid, and text CAPTCHAs via SkipCap.",
+  "license": "MIT",
+  "author": "SkipCap <support@skipcap.io>",
+  "homepage": "https://skipcap.io",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/skipcap-api/skipcap-mcp.git"
+  },
+  "bin": {
+    "skipcap-mcp": "bin/skipcap-mcp.js"
+  },
+  "files": [
+    "bin",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "optionalDependencies": {
+    "skipcap-mcp-darwin-arm64": "0.1.0",
+    "skipcap-mcp-darwin-x64": "0.1.0",
+    "skipcap-mcp-linux-x64": "0.1.0",
+    "skipcap-mcp-linux-arm64": "0.1.0",
+    "skipcap-mcp-win32-x64": "0.1.0"
+  }
+}
