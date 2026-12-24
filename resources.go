@@ -12,14 +12,14 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// The agents section of the site, written by web/scripts/export-mcp-docs.mjs.
+// Embedded documentation bundle served as MCP resources.
 //
 //go:embed internal/docs/files
 var docFiles embed.FS
 
 const docRoot = "internal/docs/files"
 
-// resourceURI maps a site path to its MCP URI (server-behavior.md §8).
+// resourceURI maps a documentation path to its skipcap:// MCP resource URI.
 func resourceURI(sitePath string) string {
 	if sitePath == "agent-docs/capabilities.json" {
 		return "skipcap://capabilities.json"

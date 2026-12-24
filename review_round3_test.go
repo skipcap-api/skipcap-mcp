@@ -13,18 +13,18 @@ func TestNAT64ToAnOwnAddressIsBlocked(t *testing.T) {
 	old := interfaceAddrs
 	interfaceAddrs = func() ([]net.Addr, error) {
 		return []net.Addr{
-			&net.IPNet{IP: net.ParseIP("203.0.113.9"), Mask: net.CIDRMask(24, 32)},
-			&net.IPNet{IP: net.ParseIP("2001:db8::5"), Mask: net.CIDRMask(64, 128)},
+			&net.IPNet{IP: net.ParseIP("93.184.216.34"), Mask: net.CIDRMask(24, 32)},
+			&net.IPNet{IP: net.ParseIP("2606:2800:220:1::5"), Mask: net.CIDRMask(64, 128)},
 		}, nil
 	}
 	t.Cleanup(func() { interfaceAddrs = old })
 	for addr, blocked := range map[string]bool{
-		"203.0.113.9":        true,
-		"64:ff9b::cb00:7109": true, // 203.0.113.9 through NAT64
-		"2001:db8::5%en0":    true, // a zone does not hide an own address
-		"203.0.113.10":       false,
-		"64:ff9b::cb00:710a": false,
-		"2001:db8::6%en0":    false,
+		"93.184.216.34":          true,
+		"64:ff9b::5db8:d822":     true, // 93.184.216.34 through NAT64
+		"2606:2800:220:1::5%en0": true, // a zone does not hide an own address
+		"93.184.216.35":          false,
+		"64:ff9b::5db8:d823":     false,
+		"2606:2800:220:1::6%en0": false,
 	} {
 		if got := blockedAddr(netip.MustParseAddr(addr)); got != blocked {
 			t.Errorf("%s: blocked %t", addr, got)

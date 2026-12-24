@@ -86,7 +86,10 @@ function run(options = {}) {
   const handlers = forwardedSignals.map((sig) => {
     const handler = () => {
       if (child.exitCode === null && child.signalCode === null) {
-        child.kill(sig);
+        // Ignore ESRCH/EPERM when the child exits between the check and kill().
+        try {
+          child.kill(sig);
+        } catch {}
       }
     };
     proc.on(sig, handler);

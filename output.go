@@ -9,8 +9,8 @@ import (
 	skipcap "github.com/skipcap-api/skipcap-go"
 )
 
-// Text blocks of tools.md §7: the same meaning as structuredContent, since
-// many hosts give the model only the text.
+// Human-readable text blocks matching structuredContent, since many MCP hosts
+// pass only the text content to the model.
 
 func nextAfterAnswer(captchaType string) string {
 	switch captchaType {

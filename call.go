@@ -7,7 +7,7 @@ import (
 
 // call is the entry of one CAPTCHA by the fingerprint of its arguments; its
 // size does not grow. All of it changes under session.mu, with one reading
-// of the calendar clock per transition (server-behavior.md §4).
+// of the calendar clock per transition.
 //
 // The rule: once a submit of the fingerprint got no answer (lost), the entry
 // keeps that mark until the session ends. While it is set, a new key goes
@@ -72,6 +72,7 @@ type joiner struct {
 type verdict struct {
 	taskID, key string
 	until       time.Time // the end of the safe term of key: HTTP repeats of its submit stay inside it
+	repeat      bool      // an earlier submit with key got no answer
 	ended       bool      // taskID has ended already
 	problem     *toolError
 	wait        *send
@@ -204,7 +205,33 @@ func (s *session) newKey(c *call, now time.Time) verdict {
 func (s *session) submit(c *call, key string, firstSent time.Time, repeat bool) verdict {
 	c.sends++
 	c.current = &send{key: key, firstSent: firstSent, repeat: repeat, n: c.sends, done: make(chan struct{})}
-	return verdict{key: key, until: firstSent.Add(safeRepeat)}
+	return verdict{key: key, until: firstSent.Add(safeRepeat), repeat: repeat}
+}
+
+// releaseUnsent drops a fresh submit reservation whose key expired before any
+// HTTP attempt left the process, without marking the entry lost.
+func (s *session) releaseUnsent(fp string, problem *toolError) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c := s.calls[fp]
+	if c == nil || c.current == nil || c.current.repeat {
+		return
+	}
+	d := c.current
+	c.current = nil
+	s.pending--
+	c.refusals++
+	d.outcome = sendRefused
+	if problem != nil && c.mayBeCharged() {
+		said := *problem
+		said.unknownCharge = true
+		problem = &said
+	}
+	c.lastRefusal, d.refusal = problem, problem
+	close(d.done)
+	if !c.lost && (c.taskID == "" || c.taskEnded) {
+		delete(s.calls, fp)
+	}
 }
 
 type submitOutcome int

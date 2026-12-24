@@ -68,7 +68,7 @@ func submitOnReusedConnection(t *testing.T, sleep bool) (keys []string, err erro
 	_, _ = io.ReadAll(warm.Body)
 	warm.Body.Close()
 
-	ctx, cancel := withKeyTerm(context.Background(), "K", clock.read().Add(safeRepeat), clock.read)
+	ctx, _, cancel := withKeyTerm(context.Background(), "K", clock.read().Add(safeRepeat), clock.read)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, srv.URL+"/api/submit", bytes.NewReader([]byte(`{"type":"text"}`)))
 	req.Header.Set("Idempotency-Key", "K")
@@ -81,8 +81,8 @@ func submitOnReusedConnection(t *testing.T, sleep bool) (keys []string, err erro
 	return append([]string(nil), keys...), err
 }
 
-// Sol review 12: http.Transport repeats a POST with an Idempotency-Key inside
-// one RoundTrip after a reused connection broke; that repeat checks the term too.
+// http.Transport repeats a POST with an Idempotency-Key inside one RoundTrip
+// after a reused connection breaks; that repeat checks the term too.
 func TestTransportRepeatOfAKeyChecksTheCalendar(t *testing.T) {
 	keys, err := submitOnReusedConnection(t, false)
 	if err != nil || strings.Join(keys, " ") != "K K" {

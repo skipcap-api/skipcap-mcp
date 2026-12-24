@@ -18,22 +18,43 @@ import (
 	"time"
 )
 
-const maxImageBytes = 4 << 20
+const (
+	maxImageBytes = 4 << 20
+	maxBase64Len  = ((maxImageBytes+2)/3)*4 + 4
+)
 
 // The reasons the agent sees: fixed texts, never the transport error, which
 // can name addresses of this computer.
 var (
-	errNotPublic = errors.New("the address is not a public one")
-	errScheme    = errors.New("the address is not http(s)")
-	errNoHost    = errors.New("the address has no host")
-	errUserinfo  = errors.New("the address carries a login or password")
-	errRedirects = errors.New("more than 3 redirects")
+	errNotPublic     = errors.New("the address is not a public one")
+	errScheme        = errors.New("the address is not http(s)")
+	errNoHost        = errors.New("the address has no host")
+	errUserinfo      = errors.New("the address carries a login or password")
+	errRedirects     = errors.New("more than 3 redirects")
+	errImageTooLarge = errors.New("image is larger than allowed")
 )
 
 var (
-	sharedAddressSpace = netip.MustParsePrefix("100.64.0.0/10")
-	nat64Wellknown     = netip.MustParsePrefix("64:ff9b::/96")
-	nat64Local         = netip.MustParsePrefix("64:ff9b:1::/48")
+	nat64Wellknown    = netip.MustParsePrefix("64:ff9b::/96")
+	nonPublicPrefixes = []netip.Prefix{
+		netip.MustParsePrefix("0.0.0.0/8"),
+		netip.MustParsePrefix("100.64.0.0/10"),
+		netip.MustParsePrefix("192.0.0.0/24"),
+		netip.MustParsePrefix("192.0.2.0/24"),
+		netip.MustParsePrefix("198.18.0.0/15"),
+		netip.MustParsePrefix("198.51.100.0/24"),
+		netip.MustParsePrefix("203.0.113.0/24"),
+		netip.MustParsePrefix("240.0.0.0/4"),
+		netip.MustParsePrefix("255.255.255.255/32"),
+		netip.MustParsePrefix("::/96"),
+		netip.MustParsePrefix("100::/64"),
+		netip.MustParsePrefix("2001::/32"),
+		netip.MustParsePrefix("2001:db8::/32"),
+		netip.MustParsePrefix("2002::/16"),
+		// Local-use NAT64 /48 is closed whole: it is never routed on the
+		// internet, and where its IPv4 part sits depends on the network.
+		netip.MustParsePrefix("64:ff9b:1::/48"),
+	}
 )
 
 // blockedAddr: image_url must not reach this computer, its networks or the
@@ -47,11 +68,15 @@ var blockedAddr = func(a netip.Addr) bool {
 	return closedAddr(a) || ownAddr(a)
 }
 
-// The local-use NAT64 /48 is closed whole: it is never routed on the internet,
-// and where its IPv4 part sits depends on the network.
 func closedAddr(a netip.Addr) bool {
-	return nat64Local.Contains(a) || a.IsLoopback() || a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsLinkLocalMulticast() ||
-		a.IsInterfaceLocalMulticast() || a.IsMulticast() || a.IsUnspecified() || sharedAddressSpace.Contains(a)
+	a = a.Unmap().WithZone("")
+	for _, prefix := range nonPublicPrefixes {
+		if prefix.Contains(a) {
+			return true
+		}
+	}
+	return a.IsLoopback() || a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsLinkLocalMulticast() ||
+		a.IsInterfaceLocalMulticast() || a.IsMulticast() || a.IsUnspecified()
 }
 
 // nat64IPv4 is the IPv4 address in the last 32 bits of a well-known NAT64 one.
@@ -112,7 +137,11 @@ func newImageClient() *http.Client {
 	return &http.Client{
 		Timeout: 10 * time.Second,
 		// No proxy from the environment: the check must see the real address.
-		Transport: &http.Transport{DialContext: dialer.DialContext, TLSHandshakeTimeout: 5 * time.Second},
+		Transport: &http.Transport{
+			DialContext:         dialer.DialContext,
+			IdleConnTimeout:     90 * time.Second,
+			TLSHandshakeTimeout: 5 * time.Second,
+		},
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) > 3 {
 				return errRedirects
@@ -124,7 +153,11 @@ func newImageClient() *http.Client {
 
 var imageClient = newImageClient()
 
-// loadImage returns the bytes of the one picture given (server-behavior.md §5).
+func isDataURI(s string) bool {
+	return len(s) >= 5 && strings.EqualFold(s[:5], "data:")
+}
+
+// loadImage returns the bytes of the one image provided by path, URL, or base64.
 func loadImage(ctx context.Context, args solveArgs) ([]byte, *toolError) {
 	var data []byte
 	switch {
@@ -133,10 +166,12 @@ func loadImage(ctx context.Context, args solveArgs) ([]byte, *toolError) {
 		if data, problem = readImageFile(args.ImagePath); problem != nil {
 			return nil, problem
 		}
-	case strings.HasPrefix(args.ImageURL, "data:"):
-		// Weak agents put the data: URI of the page into image_url.
+	case isDataURI(args.ImageURL):
+		// Agents sometimes pass the page's data: URI in image_url.
 		var err error
-		if data, err = decodeBase64(args.ImageURL); err != nil {
+		if data, err = decodeBase64(args.ImageURL); errors.Is(err, errImageTooLarge) {
+			return nil, apiError("image_too_large", errorContext{})
+		} else if err != nil {
 			return nil, errArguments("image_url holds a data: URI that is not valid Base64. Pass the whole value as it is on the page, never shortened.")
 		}
 	case args.ImageURL != "":
@@ -146,7 +181,9 @@ func loadImage(ctx context.Context, args solveArgs) ([]byte, *toolError) {
 		}
 	default:
 		var err error
-		if data, err = decodeBase64(args.ImageBase64); err != nil {
+		if data, err = decodeBase64(args.ImageBase64); errors.Is(err, errImageTooLarge) {
+			return nil, apiError("image_too_large", errorContext{})
+		} else if err != nil {
 			return nil, errArguments("image_base64 is not valid Base64. Pass the whole value as it is on the page, never shortened, or save the picture to a file and use image_path.")
 		}
 	}
@@ -175,7 +212,7 @@ func readImageFile(name string) ([]byte, *toolError) {
 	if err != nil || !checked.Mode().IsRegular() {
 		return nil, errImageNotFound(path)
 	}
-	file, err := os.OpenFile(target, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	file, err := openImageFile(target)
 	if err != nil {
 		return nil, errImageNotFound(path)
 	}
@@ -209,6 +246,9 @@ func download(ctx context.Context, address string) ([]byte, *toolError) {
 				return nil, errImageDownload(reason.Error())
 			}
 		}
+		if ctx.Err() != nil {
+			return nil, errCancelled("")
+		}
 		if urlErr := (*url.Error)(nil); errors.As(err, &urlErr) && urlErr.Timeout() {
 			return nil, errImageDownload("timeout")
 		}
@@ -220,6 +260,9 @@ func download(ctx context.Context, address string) ([]byte, *toolError) {
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxImageBytes+1))
 	if err != nil {
+		if ctx.Err() != nil {
+			return nil, errCancelled("")
+		}
 		return nil, errImageDownload("the download broke off")
 	}
 	if len(data) > maxImageBytes {
@@ -228,26 +271,33 @@ func download(ctx context.Context, address string) ([]byte, *toolError) {
 	return data, nil
 }
 
-// decodeBase64 takes a data: URI as is, with spaces and line breaks.
+// decodeBase64 takes a data: URI as is, with spaces and line breaks, stopping
+// before allocating more than maxBase64Len non-whitespace bytes.
 func decodeBase64(value string) ([]byte, error) {
 	value = strings.TrimSpace(value)
-	if strings.HasPrefix(value, "data:") {
+	if isDataURI(value) {
 		_, payload, ok := strings.Cut(value, ",")
 		if !ok {
 			return nil, errors.New("data URI without data")
 		}
 		value = payload
 	}
-	value = strings.Map(func(r rune) rune {
-		if r == ' ' || r == '\n' || r == '\r' || r == '\t' {
-			return -1
+	cleaned := make([]byte, 0, min(len(value), maxBase64Len))
+	for i := range len(value) {
+		b := value[i]
+		if b == ' ' || b == '\n' || b == '\r' || b == '\t' {
+			continue
 		}
-		return r
-	}, value)
-	if data, err := base64.StdEncoding.DecodeString(value); err == nil {
+		if len(cleaned) >= maxBase64Len {
+			return nil, errImageTooLarge
+		}
+		cleaned = append(cleaned, b)
+	}
+	text := string(cleaned)
+	if data, err := base64.StdEncoding.DecodeString(text); err == nil {
 		return data, nil
 	}
-	return base64.RawStdEncoding.DecodeString(strings.TrimRight(value, "="))
+	return base64.RawStdEncoding.DecodeString(strings.TrimRight(text, "="))
 }
 
 func isPicture(data []byte) bool {

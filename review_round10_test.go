@@ -8,9 +8,8 @@ import (
 	"time"
 )
 
-// Sol review 10, finding 1: after task A of a CAPTCHA with a lost send leaves
-// the history, neither skipcap_solve with its arguments nor skipcap_get_result
-// by its ID says charged: false.
+// After task A of a CAPTCHA with a lost send leaves the history, neither
+// skipcap_solve with its arguments nor skipcap_get_result by its ID says charged: false.
 func TestNoChargedFalseAfterTheTaskLeftTheHistory(t *testing.T) {
 	api := newFakeAPI(t)
 	api.nextState = failedBody("TASK", "ERROR_CAPTCHA_UNSOLVABLE", false)

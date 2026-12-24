@@ -101,6 +101,22 @@ func publicTexts(t *testing.T) map[string]string {
 	} else {
 		t.Error("README.md is missing")
 	}
+	for _, path := range []string{
+		"CHANGELOG.md",
+		"server.json",
+		"mcpb/manifest.json",
+		"npm/skipcap-mcp/package.json",
+	} {
+		data, err := os.ReadFile(path)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			t.Errorf("%s: %v", path, err)
+			continue
+		}
+		texts[path] = string(data)
+	}
 	return texts
 }
 
@@ -164,8 +180,8 @@ func TestToolTextsAreTheSpec(t *testing.T) {
 	}
 }
 
-// TestToolsListSnapshot: tools/list is the public text; a change needs a new
-// round of agent-usability-tests.md and go test -run Snapshot -update.
+// TestToolsListSnapshot verifies the public tools/list schema matches the golden file.
+// Update intentionally with go test -run Snapshot -update.
 func TestToolsListSnapshot(t *testing.T) {
 	c := connect(t, testConfig(nil), nil)
 	list, err := c.session.ListTools(context.Background(), nil)

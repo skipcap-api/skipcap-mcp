@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -63,7 +64,7 @@ func newServer(cfg config, httpClient *http.Client) (*mcp.Server, error) {
 	return srv, nil
 }
 
-// toolOrder lists the tools in the order of tools.md; the MCP SDK sorts them by name.
+// toolOrder keeps the tools in their declared order; the MCP SDK sorts them by name.
 func toolOrder(tools []*mcp.Tool) mcp.Middleware {
 	rank := map[string]int{}
 	for i, tool := range tools {
@@ -223,6 +224,7 @@ func (s *server) solve(ctx context.Context, req *mcp.CallToolRequest) (*mcp.Call
 			line = fmt.Sprintf(endedTaskLine, v.taskID)
 		}
 		prependText(res, line)
+		prependStructuredNext(res, strings.TrimSpace(line))
 		return res, nil
 	}
 	info := taskInfo{captchaType: args.Type, challenge: args.PageData != ""}
@@ -236,10 +238,20 @@ func (s *server) solve(ctx context.Context, req *mcp.CallToolRequest) (*mcp.Call
 		submitCtx, cancelDeadline = context.WithTimeout(window, remaining)
 		defer cancelDeadline()
 	}
-	submitCtx, cancelTerm := withKeyTerm(submitCtx, v.key, v.until, s.session.wall)
+	submitCtx, term, cancelTerm := withKeyTerm(submitCtx, v.key, v.until, s.session.wall)
 	defer cancelTerm()
 	taskID, err := s.api.Submit(submitCtx, buildTask(args, image), skipcap.WithIdempotencyKey(v.key))
-	if errors.Is(err, errKeyExpired) {
+	if errors.Is(err, errKeyExpired) || (err != nil && !s.session.wall().Before(v.until) && !refused(err)) {
+		if !v.repeat && !term.wasAttempted() {
+			problem := &toolError{
+				Code:    "cancelled",
+				Message: "the call was delayed before sending, so no task was created.",
+				Next:    "call skipcap_solve again with the same arguments.",
+				Action:  actionFix,
+			}
+			s.session.releaseUnsent(fp, problem)
+			return sayError(s.session, fp, problem, "", boolPtr(false)), nil
+		}
 		// An earlier attempt with the key may have made a task; the next one may be a new paid task.
 		s.session.submitted(fp, submitUnknown, "", info, nil)
 		return errorResult(errRepeatMayCharge(), "", nil), nil
@@ -269,7 +281,7 @@ func (s *server) solve(ctx context.Context, req *mcp.CallToolRequest) (*mcp.Call
 
 // sayError is the one place that says charged in an error of a CAPTCHA with
 // fingerprint fp: never while a submit of fp may have made a task nobody has
-// seen (server-behavior.md §4); the text then says why.
+// seen; the text then says why.
 func sayError(sess *session, fp string, e *toolError, taskID string, charged *bool) *mcp.CallToolResult {
 	if e.unknownCharge || e.Next == nextLostAnswer || e.Code == codeBusy || e.Code == codeRepeatMayCharge {
 		charged = nil
@@ -303,6 +315,31 @@ func prependText(res *mcp.CallToolResult, line string) {
 	}
 }
 
+// prependStructuredNext mirrors a prepended task notice into structuredContent
+// so clients that display only structured output keep the guidance.
+func prependStructuredNext(res *mcp.CallToolResult, note string) {
+	raw, ok := res.StructuredContent.(json.RawMessage)
+	if !ok || note == "" {
+		return
+	}
+	var out taskOutput
+	if json.Unmarshal(raw, &out) != nil {
+		return
+	}
+	if out.Error != nil {
+		if out.Error.Next != "" {
+			out.Error.Next = note + " " + out.Error.Next
+		} else {
+			out.Error.Next = note
+		}
+	} else if out.Next != "" {
+		out.Next = note + " " + out.Next
+	} else {
+		out.Next = note
+	}
+	res.StructuredContent = encodeOutput(json.Marshal(out))
+}
+
 func buildTask(a solveArgs, image []byte) skipcap.Task {
 	proxy, _ := a.proxy()
 	switch a.Type {
@@ -321,7 +358,7 @@ func buildTask(a solveArgs, image []byte) skipcap.Task {
 	return skipcap.ImageTask{Image: image, Instructions: a.Instructions, CaseSensitive: a.CaseSensitive}
 }
 
-// wait waits for the task until the window ends (server-behavior.md §2, steps 4–7).
+// wait waits for the task until the window ends.
 // fp: the CAPTCHA of the task when the caller knows it; "" for a read by ID.
 func (s *server) wait(ctx, window context.Context, taskID, fp string, pauses *pauseHolder) *mcp.CallToolResult {
 	info, ours := s.session.task(taskID)
@@ -337,7 +374,7 @@ func (s *server) wait(ctx, window context.Context, taskID, fp string, pauses *pa
 	}
 	if ctx.Err() != nil {
 		// Cancelled by the client: the task goes on and skipcap_get_result can collect it.
-		return errorResult(errCancelled(taskID), taskID, nil)
+		return errorResult(errCancelled(taskID), clip(taskID, 64), nil)
 	}
 	var e *skipcap.Error
 	if errors.As(err, &e) {

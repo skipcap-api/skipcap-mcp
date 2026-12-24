@@ -25,7 +25,7 @@ func TestBalanceShowsTheAccountBesideTheSession(t *testing.T) {
 	c.call("skipcap_solve", `{"type":"text","text":"40+2"}`)
 
 	res := c.call("skipcap_balance", `{}`)
-	// The session line first: weak models answered nothing to a text that began with the balance.
+	// Session summary comes first so clients see session state before account balance.
 	if res.isError || !strings.HasPrefix(res.text, "This session:") {
 		t.Fatalf("%+v", res)
 	}

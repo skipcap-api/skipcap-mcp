@@ -43,6 +43,9 @@ type reportOutput struct {
 	Error  *toolError `json:"error,omitempty"`
 }
 
+// reportTimeout caps skipcap_report so repeated 429 Retry-After responses cannot block for minutes.
+var reportTimeout = 15 * time.Second
+
 func (s *server) report(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	if s.api == nil {
 		return errorResult(errMissingKey(), "", nil), nil
@@ -60,6 +63,8 @@ func (s *server) report(ctx context.Context, req *mcp.CallToolRequest) (*mcp.Cal
 		return errorResult(&toolError{Code: "invalid_arguments", Message: "skipcap_report needs task_id and result good or bad.",
 			Next: "call skipcap_report with the task_id from skipcap_solve and result good if the site accepted the answer, or bad if it rejected it.", Action: actionFix}, "", nil), nil
 	}
+	ctx, cancel := context.WithTimeout(ctx, reportTimeout)
+	defer cancel()
 	ctx, pauses := withPauseHolder(ctx)
 	if err := s.api.Report(ctx, taskID, verdict); err != nil {
 		return errorResult(fromSDK(err, errorContext{pause: pauses.get()}), clip(taskID, 64), nil), nil
@@ -98,25 +103,22 @@ type balanceOutput struct {
 func (s *server) balance(ctx context.Context, _ *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	balance := s.accountBalance(ctx)
 	c := s.session.counters()
-	// A "Next:" line, as in every answer: a bare "Account balance: <link>" line made
-	// a weak model answer with nothing (round 2).
+	// Include a "Next:" line in every answer so clients always receive an explicit action.
 	dashboard := "the account balance is not shown here; it is in the SkipCap dashboard at " + dashboardURL + "."
-	// The session line goes first: an answer that began with "Account balance:"
-	// made a weak model answer with nothing (round 3).
+	// Put the session summary before the account balance for readability.
 	account := ""
 	switch {
 	case balance == nil:
 		// The API did not give the balance: no number is made up.
 	case !balance.Limited:
 		account = "\nAccount balance: not limited."
-		// "Tell the user" gave fewer empty answers of a weak model (round 3).
+		// Direct phrasing avoids ambiguous empty replies when no numeric balance exists.
 		dashboard = "tell the user that this account is not limited by a balance, so there is no sum to show; its spending is in the SkipCap dashboard at " + dashboardURL + "."
 	default:
-		// "of money paid in": a weak model read "<real> paid" as money spent (round 3).
+		// Spell out "of money paid in" so available funds are not confused with spent funds.
 		account = fmt.Sprintf("\nAccount balance: %s USD available (%s of money paid in, %s bonus).", balance.Available, balance.Real, balance.Bonus)
 		if balance.BonusExpiresAt != "" {
-			// Only that portion expires then, not the whole bonus; a sentence of its
-			// own gave fewer empty answers of a weak model than a clause.
+			// State expiry in a separate sentence so it is scoped clearly to that portion of the bonus.
 			account += fmt.Sprintf(" Of the bonus, %s expires at %s.", balance.BonusExpiring, balance.BonusExpiresAt)
 		}
 		dashboard = "the user tops up the balance in the SkipCap dashboard at " + dashboardURL + "."
@@ -136,7 +138,7 @@ func (s *server) balance(ctx context.Context, _ *mcp.CallToolRequest) (*mcp.Call
 		}
 		if c.UnknownNoID > 0 {
 			// No promise that a repeat reaches the first task: the API may never
-			// have got that send (server-behavior.md §4).
+			// have received that send.
 			steps = append(steps, "tell the user that the tasks sent without an answer may have been charged; calling skipcap_solve again with the same arguments within 23 hours of such a send returns its task, or creates and charges it if that send never reached SkipCap, but never a second one; one more task for them needs new_task_ok true, after the user has said yes")
 		}
 		if len(steps) > 0 {
@@ -190,8 +192,11 @@ func decodeStrict(raw json.RawMessage, decode func(*json.Decoder) error, fields 
 		}
 		// The text of a type error names our Go types: the public name and JSON type instead.
 		var typeErr *json.UnmarshalTypeError
-		if errors.As(err, &typeErr) && typeErr.Field != "" {
-			return errArguments(fmt.Sprintf("argument %s must be a JSON %s.", clip(typeErr.Field, 64), jsonType(typeErr.Type)))
+		if errors.As(err, &typeErr) {
+			if typeErr.Field != "" {
+				return errArguments(fmt.Sprintf("argument %s must be a JSON %s.", clip(typeErr.Field, 64), jsonType(typeErr.Type)))
+			}
+			return errArguments("arguments must be a JSON object.")
 		}
 		return errArguments("the arguments could not be read: " + clip(strings.TrimPrefix(err.Error(), "json: "), 200) + ".")
 	}
@@ -216,14 +221,18 @@ func jsonType(t reflect.Type) string {
 }
 
 // progress sends notifications/progress every 5 s while a call waits, when
-// the client gave a progressToken. The returned function stops it.
+// the client gave a progressToken. The returned function stops it and waits
+// until the goroutine exits so no notification fires after the tool returns.
 func (s *server) progress(ctx context.Context, req *mcp.CallToolRequest, start time.Time) func() {
 	token := req.Params.GetProgressToken()
 	if token == nil || req.Session == nil {
 		return func() {}
 	}
+	notifyBase, cancelNotify := context.WithCancel(ctx)
 	done := make(chan struct{})
+	stopped := make(chan struct{})
 	go func() {
+		defer close(stopped)
 		ticker := time.NewTicker(progressEvery)
 		defer ticker.Stop()
 		for {
@@ -234,14 +243,20 @@ func (s *server) progress(ctx context.Context, req *mcp.CallToolRequest, start t
 				return
 			case <-ticker.C:
 				seconds := int(time.Since(start).Round(time.Second) / time.Second)
-				_ = req.Session.NotifyProgress(ctx, &mcp.ProgressNotificationParams{
+				notifyCtx, cancel := context.WithTimeout(notifyBase, time.Second)
+				_ = req.Session.NotifyProgress(notifyCtx, &mcp.ProgressNotificationParams{
 					ProgressToken: token,
 					Progress:      float64(seconds),
 					Total:         s.cfg.window.Seconds(),
 					Message:       fmt.Sprintf("Waiting for the answer: %d s", seconds),
 				})
+				cancel()
 			}
 		}
 	}()
-	return func() { close(done) }
+	return func() {
+		cancelNotify()
+		close(done)
+		<-stopped
+	}
 }

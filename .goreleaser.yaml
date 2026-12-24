@@ -45,5 +45,5 @@ release:
   github:
     owner: skipcap-api
     name: skipcap-mcp
-  draft: false
+  draft: true
   prerelease: auto

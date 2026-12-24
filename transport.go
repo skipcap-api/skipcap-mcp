@@ -32,14 +32,30 @@ func withPauseHolder(ctx context.Context) (context.Context, *pauseHolder) {
 	return context.WithValue(ctx, pauseKey{}, holder), holder
 }
 
+const maxRetryAfterSeconds = 120
+
 // keyTerm is the safe term of the Idempotency-Key of one submit by the
 // calendar. The deadline of a context runs on the monotonic clock, which stops
 // while a Mac sleeps, so each HTTP attempt checks the calendar again.
 type keyTerm struct {
-	key    string
-	until  time.Time
-	now    func() time.Time
-	cancel context.CancelCauseFunc
+	key       string
+	until     time.Time
+	now       func() time.Time
+	cancel    context.CancelCauseFunc
+	mu        sync.Mutex
+	attempted bool
+}
+
+func (k *keyTerm) markAttempted() {
+	k.mu.Lock()
+	k.attempted = true
+	k.mu.Unlock()
+}
+
+func (k *keyTerm) wasAttempted() bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.attempted
 }
 
 type keyTermKey struct{}
@@ -47,10 +63,11 @@ type keyTermKey struct{}
 var errKeyExpired = errors.New("the safe term of the Idempotency-Key has ended")
 
 // withKeyTerm: no attempt with key goes out once until has passed by now.
-func withKeyTerm(ctx context.Context, key string, until time.Time, now func() time.Time) (context.Context, context.CancelFunc) {
+func withKeyTerm(ctx context.Context, key string, until time.Time, now func() time.Time) (context.Context, *keyTerm, context.CancelFunc) {
 	ctx, cancel := context.WithCancelCause(ctx)
-	ctx = context.WithValue(ctx, keyTermKey{}, &keyTerm{key: key, until: until, now: now, cancel: cancel})
-	return ctx, func() { cancel(context.Canceled) }
+	term := &keyTerm{key: key, until: until, now: now, cancel: cancel}
+	ctx = context.WithValue(ctx, keyTermKey{}, term)
+	return ctx, term, func() { cancel(context.Canceled) }
 }
 
 // apiTransport sends the User-Agent of this server and notes Retry-After.
@@ -88,16 +105,21 @@ func (t *apiTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			return getBody()
 		}
 	}
+	if ok {
+		term.markAttempted()
+	}
 	resp, err := t.base.RoundTrip(clone)
 	if err != nil {
 		return resp, err
 	}
 	if holder, ok := req.Context().Value(pauseKey{}).(*pauseHolder); ok {
-		if seconds, err := strconv.Atoi(strings.TrimSpace(resp.Header.Get("Retry-After"))); err == nil && seconds > 0 {
-			holder.mu.Lock()
-			holder.seconds = seconds
-			holder.mu.Unlock()
+		seconds := 0
+		if parsed, err := strconv.Atoi(strings.TrimSpace(resp.Header.Get("Retry-After"))); err == nil && parsed > 0 {
+			seconds = min(parsed, maxRetryAfterSeconds)
 		}
+		holder.mu.Lock()
+		holder.seconds = seconds
+		holder.mu.Unlock()
 	}
 	return resp, nil
 }

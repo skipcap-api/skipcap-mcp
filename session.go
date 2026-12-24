@@ -33,8 +33,8 @@ type session struct {
 	recent    map[string]taskInfo
 	recentIDs []string
 	// chargeOpen: finished tasks with no charge decision yet, so that a charge
-	// confirmed later is counted once; the newest maxRecent only, so in a very
-	// long session the charged counter is a lower bound (server-behavior.md §3).
+	// confirmed later is counted once; bounded to the newest maxRecent entries,
+	// so in a very long session the charged counter is a lower bound.
 	chargeOpen *fifoSet
 	// forgotten: tasks the API answered 404 for while another read of their
 	// result was under way; that read's terminal answer still counts once.
@@ -45,7 +45,7 @@ type session struct {
 const maxRecent = 256
 
 // maxTracked bounds the entries by fingerprint, and so the tasks whose result
-// this session has not read, also with SKIPCAP_MAX_TASKS=0 (server-behavior.md §3).
+// this session has not read, even when SKIPCAP_MAX_TASKS=0.
 const maxTracked = 1024
 
 // clock: a variable so that tests move the calendar. The session reads it
@@ -56,8 +56,8 @@ var clock = time.Now
 // that may become a new paid task. One hour is left as a margin.
 const safeRepeat = 23 * time.Hour
 
-// wall is the calendar time: the monotonic clock of Go stops while a Mac
-// sleeps, the 24 hours of the API do not (server-behavior.md §4).
+// wall is the calendar time: Go's monotonic clock pauses while a Mac sleeps,
+// whereas the API's 24-hour idempotency window does not.
 func (s *session) wall() time.Time { return s.now().Round(0) }
 
 type taskInfo struct {
@@ -259,27 +259,42 @@ func (s *session) counters() sessionCounters {
 	return c
 }
 
-// fifoSet is a set that keeps its newest cap members.
-type fifoSet struct {
-	cap   int
-	m     map[string]bool
-	order []string
+type fifoEntry struct {
+	id  string
+	seq uint64
 }
 
-func newFIFOSet(capacity int) *fifoSet { return &fifoSet{cap: capacity, m: map[string]bool{}} }
+// fifoSet is a set that keeps its newest cap members.
+// Each insert carries a sequence number so evicting a stale removed copy never
+// drops a later re-insertion of the same ID.
+type fifoSet struct {
+	cap   int
+	next  uint64
+	m     map[string]uint64
+	order []fifoEntry
+}
+
+func newFIFOSet(capacity int) *fifoSet { return &fifoSet{cap: capacity, m: map[string]uint64{}} }
 
 func (f *fifoSet) add(id string) {
-	f.m[id] = true
-	f.order = append(f.order, id)
+	if _, ok := f.m[id]; ok {
+		return
+	}
+	f.next++
+	f.m[id] = f.next
+	f.order = append(f.order, fifoEntry{id: id, seq: f.next})
 	for len(f.order) > f.cap {
-		delete(f.m, f.order[0])
+		head := f.order[0]
 		f.order = f.order[1:]
+		if f.m[head.id] == head.seq {
+			delete(f.m, head.id)
+		}
 	}
 }
 
 // remove reports whether id was a member.
 func (f *fifoSet) remove(id string) bool {
-	if !f.m[id] {
+	if _, ok := f.m[id]; !ok {
 		return false
 	}
 	delete(f.m, id)

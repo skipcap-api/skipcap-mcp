@@ -24,7 +24,7 @@ Some types are available on request. To get access, email support@skipcap.io wit
 - [Cloudflare](https://skipcap.io/en/captcha-solver-api/turnstile) (Available): A Cloudflare CAPTCHA solver API for Turnstile: send the sitekey and page URL, get a token. The same task passes the “Just a moment…” challenge page.
 - [reCAPTCHA](https://skipcap.io/en/captcha-solver-api/recaptcha) (Available): reCAPTCHA v2, v3 and Enterprise through an API: send a v2 image grid and get the tiles to click, or send the site key and page URL and get a token.
 - [Text CAPTCHA](https://skipcap.io/en/captcha-solver-api/text-captcha) (Available): Send a text CAPTCHA question to the API as plain text and get the answer in the same response. Questions in other languages work too.
-- [Image CAPTCHA](https://skipcap.io/en/captcha-solver-api/image-captcha) (Available): Send a CAPTCHA image in base64 and get its text back. A captcha OCR API for distorted letters and digits; with calc, math CAPTCHAs return the result.
+- [Image CAPTCHA](https://skipcap.io/en/captcha-solver-api/image-captcha) (Available): Send a CAPTCHA image in base64 and get its text back. Image-to-text CAPTCHA API for distorted characters; with calc, math CAPTCHAs return the result.
 - [Akamai Bot Manager](https://skipcap.io/en/captcha-solver-api/akamai) (On request): How to tell that a site runs Akamai Bot Manager by the _abck cookie and “Access Denied” pages, which checks SkipCap covers and how to get access.
 
 ## Get started

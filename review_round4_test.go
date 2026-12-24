@@ -178,7 +178,7 @@ func TestConfirmationIsNotAValueOfTheCaptcha(t *testing.T) {
 
 // A confirmed call W waits on a repeat that ends without an answer after the
 // term, while another confirmed call X comes: only X, the call that came,
-// gets a new key; a waiter never does (server-behavior.md §4, rule 4).
+// gets a new key; a waiter never does.
 func TestOneConfirmationOneNewTask(t *testing.T) {
 	for range 50 {
 		s := newSession(10)
@@ -241,7 +241,7 @@ func TestARefusalGoesBeforeATaskOfALaterSend(t *testing.T) {
 	}
 }
 
-// Sol review 8: the hint promises no first task and asks for a yes for a new one.
+// The balance hint promises no first task and asks for a yes before a new one.
 func TestBalanceHintPromisesNoFirstTask(t *testing.T) {
 	api := newFakeAPI(t)
 	api.dropAnswers = 3
@@ -320,8 +320,8 @@ func TestLateChargeIsCountedOnce(t *testing.T) {
 	}
 }
 
-// Sol review 5, finding 2: a refusal of the confirmed new task keeps the need
-// for a yes; a later call without new_task_ok sends nothing.
+// A refusal of the confirmed new task keeps the need for a yes; a later call
+// without new_task_ok sends nothing.
 func TestARefusedReplacementStillNeedsAYes(t *testing.T) {
 	s := expiredCall(t)
 	if _, key, _ := joinTriple(s, context.Background(), "fp", true); key == "" {
@@ -339,7 +339,7 @@ func TestARefusedReplacementStillNeedsAYes(t *testing.T) {
 	}
 }
 
-// Sol review 6, finding 8: a wrong JSON type is named by the public argument.
+// A wrong JSON type is named by the public argument.
 func TestATypeErrorNamesTheArgument(t *testing.T) {
 	_, problem := parseSolveArgs([]byte(`{"type":"turnstile","new_task_ok":"yes"}`))
 	if problem == nil || !strings.Contains(problem.Message, "argument new_task_ok must be a JSON boolean") || strings.Contains(problem.Message, "solveArgs") {

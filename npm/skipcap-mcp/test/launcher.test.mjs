@@ -214,3 +214,35 @@ test("reports spawn errors to stderr and exits 1", () => {
   assert.equal(proc.listenerCount("SIGINT"), 0);
   assert.equal(proc.listenerCount("SIGTERM"), 0);
 });
+
+test("ignores kill errors when child exits during signal forwarding", () => {
+  const stderr = makeBufferStream();
+  const proc = new EventEmitter();
+  const child = new FakeChild();
+  let exitCode = null;
+  child.kill = () => {
+    const err = new Error("process already exited");
+    err.code = "ESRCH";
+    throw err;
+  };
+
+  launcher.run({
+    platform: "win32",
+    arch: "x64",
+    args: [],
+    resolve: () => "C:\\pkg\\skipcap-mcp-win32-x64\\package.json",
+    spawn: () => child,
+    stderr,
+    proc,
+    exit(code) {
+      exitCode = code;
+    },
+  });
+
+  assert.doesNotThrow(() => proc.emit("SIGTERM"));
+  child.emit("exit", 0, null);
+  assert.equal(exitCode, 0);
+  assert.equal(proc.listenerCount("SIGINT"), 0);
+  assert.equal(proc.listenerCount("SIGTERM"), 0);
+  assert.equal(stderr.text(), "");
+});

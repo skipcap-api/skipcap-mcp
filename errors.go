@@ -6,7 +6,7 @@ import (
 	"unicode/utf8"
 )
 
-// Retry rules of web/src/content/error-codes/catalog.ts, as the agent sees them.
+// Retry rules for public SkipCap API error codes, as the agent sees them.
 const (
 	actionFix      = "fix"
 	actionSameOnce = "same_once"
@@ -54,8 +54,7 @@ type codeText struct {
 	next   string // empty: the next step of the action
 }
 
-// apiCodes holds every public code of the catalog; a test compares the set
-// with catalog.ts.
+// apiCodes holds every supported public API error code.
 var apiCodes = map[string]codeText{
 	"missing_auth":        {actionStop, "the request reached SkipCap without an API key.", nextKey},
 	"invalid_auth_format": {actionStop, "the API key is not in the expected format.", nextKey},
@@ -156,7 +155,10 @@ func apiError(code string, ctx errorContext) *toolError {
 	if ctx.challenge && ctx.taskFailed && action != actionStop {
 		// A full-page check task never goes again with the same values.
 		if action == actionFix {
-			next = strings.TrimRight(strings.TrimSuffix(next, " then call skipcap_solve again."), ",; ") + "; then " + nextChallenge
+			base := strings.TrimSuffix(next, " then call skipcap_solve again.")
+			base = strings.TrimSuffix(base, " and call skipcap_solve again.")
+			base = strings.TrimRight(base, ",;. ")
+			next = base + "; then " + nextChallenge
 		} else {
 			next = nextChallenge
 		}

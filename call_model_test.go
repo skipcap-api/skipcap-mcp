@@ -17,7 +17,7 @@ import (
 // with the real enter, wake, submitted, finish and forget, a clock moved by
 // hand and no goroutines: a wait is a state of a participant, waking it is an
 // event. It does not predict the verdicts; it checks them against predicates
-// over the trace of events, written from the rule (server-behavior.md §4):
+// over the trace of events:
 //
 //	(a) once a POST of the trace got no answer, a new key goes only to a call
 //	    that came with new_task_ok and found no POST under way; a repeat uses
@@ -139,13 +139,13 @@ func (w *modelWorld) read() time.Time {
 	return w.now.Add(2 * time.Nanosecond)
 }
 
-func (w *modelWorld) failf(format string, args ...any) {
+func (w *modelWorld) fail(msg string) {
 	w.t.Helper()
 	parts := make([]string, len(w.trace))
 	for i, e := range w.trace {
 		parts[i] = e.String()
 	}
-	w.t.Fatalf("after [%s]: %s", strings.Join(parts, " "), fmt.Sprintf(format, args...))
+	w.t.Fatalf("after [%s]: %s", strings.Join(parts, " "), msg)
 }
 
 // --- what the trace says ---
@@ -289,7 +289,7 @@ func (w *modelWorld) apply(e modelEvent) {
 		w.s.mu.Unlock()
 		p.c, p.j = c, j
 		if want := w.knownTask(); want != "" && !p.ok && e.v != 2 && v.taskID != want {
-			w.failf("a plain call did not get the known task %s: %+v", want, v)
+			w.fail(fmt.Sprintf("a plain call did not get the known task %s: %+v", want, v))
 		}
 		w.verdict(p, v, now)
 	case evAnswer:
@@ -366,7 +366,7 @@ func (w *modelWorld) verdict(p *modelParticipant, v verdict, now time.Time) {
 	w.t.Helper()
 	if v.wait != nil {
 		if p.woke || w.pending() < 0 {
-			w.failf("a wait with no submit to wait for, or after waking: %+v", v)
+			w.fail(fmt.Sprintf("a wait with no submit to wait for, or after waking: %+v", v))
 		}
 		p.awaited, p.state = w.pending(), pWaiting
 		return
@@ -395,14 +395,14 @@ func (w *modelWorld) checkTask(p *modelParticipant, v verdict) {
 	if p.woke {
 		own := w.posts[p.awaited]
 		if own.outcome != outCreated {
-			w.failf("a waiter got task %s, its submit did not name one", v.taskID)
+			w.fail(fmt.Sprintf("a waiter got task %s, its submit did not name one", v.taskID))
 		}
 		want = own.taskID
 	} else if last := w.lastCreated(); last >= 0 {
 		want = w.posts[last].taskID
 	}
 	if v.taskID != want || v.ended != !w.tasks[want].endedAt.IsZero() {
-		w.failf("got task %s ended %t, want %s", v.taskID, v.ended, want)
+		w.fail(fmt.Sprintf("got task %s ended %t, want %s", v.taskID, v.ended, want))
 	}
 }
 
@@ -429,15 +429,15 @@ func (w *modelWorld) checkProblem(p *modelParticipant, v verdict) {
 	w.t.Helper()
 	pr := v.problem
 	if pr == nil {
-		w.failf("an empty verdict")
+		w.fail("an empty verdict")
 	}
 	if p.woke {
 		own := w.posts[p.awaited]
 		switch {
 		case own.outcome == outCreated:
-			w.failf("a waiter lost the task of its submit: %s", pr.Code)
+			w.fail(fmt.Sprintf("a waiter lost the task of its submit: %s", pr.Code))
 		case own.outcome == outRefused && pr.RequestID != own.request:
-			w.failf("a waiter got the refusal %q, its submit was refused as %q", pr.RequestID, own.request)
+			w.fail(fmt.Sprintf("a waiter got the refusal %q, its submit was refused as %q", pr.RequestID, own.request))
 		case own.outcome == outLost:
 			// A refusal while it waited is what it gets (§4, order 3).
 			latest := ""
@@ -447,7 +447,7 @@ func (w *modelWorld) checkProblem(p *modelParticipant, v verdict) {
 				}
 			}
 			if latest != "" && pr.RequestID != latest {
-				w.failf("a waiter got %s %q, a refusal %q came while it waited", pr.Code, pr.RequestID, latest)
+				w.fail(fmt.Sprintf("a waiter got %s %q, a refusal %q came while it waited", pr.Code, pr.RequestID, latest))
 			}
 		}
 	}
@@ -461,7 +461,7 @@ func (w *modelWorld) checkCharged(res *mcp.CallToolResult) {
 	data, _ := json.Marshal(res.StructuredContent)
 	said := strings.Contains(text, "charged: false") || strings.Contains(string(data), `"charged":false`)
 	if said && (w.sticky() || w.pending() >= 0) {
-		w.failf("charged: false after a POST without an answer or while one is under way:\n%s", text)
+		w.fail(fmt.Sprintf("charged: false after a POST without an answer or while one is under way:\n%s", text))
 	}
 }
 
@@ -469,22 +469,22 @@ func (w *modelWorld) checkCharged(res *mcp.CallToolResult) {
 func (w *modelWorld) post(p *modelParticipant, v verdict, now time.Time) {
 	w.t.Helper()
 	if w.pending() >= 0 {
-		w.failf("a second submit while one is under way")
+		w.fail("a second submit while one is under way")
 	}
 	if p.ended {
-		w.failf("a call whose window ended submits")
+		w.fail("a call whose window ended submits")
 	}
 	if !v.until.Equal(w.firstSentOr(v.key, now).Add(safeRepeat)) {
-		w.failf("the HTTP repeats may run until %s", v.until)
+		w.fail(fmt.Sprintf("the HTTP repeats may run until %s", v.until))
 	}
 	if p.woke {
 		own := w.posts[p.awaited]
 		if own.key != v.key || own.outcome != outLost || p.awaited != len(w.posts)-1 {
-			w.failf("a waiter submits, not as a repeat of its own submit without an answer")
+			w.fail("a waiter submits, not as a repeat of its own submit without an answer")
 		}
 		for _, q := range w.posts[p.awaited:] {
 			if q.outcome == outRefused {
-				w.failf("a waiter submits after a refusal")
+				w.fail("a waiter submits after a refusal")
 			}
 		}
 	}
@@ -495,18 +495,18 @@ func (w *modelWorld) post(p *modelParticipant, v verdict, now time.Time) {
 	newestOpen := newest != "" && w.unknownKey(newest) && now.Sub(w.firstSent[newest]) < safeRepeat
 	if _, known := w.firstSent[v.key]; known {
 		if v.key != newest || !newestOpen {
-			w.failf("a repeat with key %s that is not the newest key without an answer in its term", v.key)
+			w.fail(fmt.Sprintf("a repeat with key %s that is not the newest key without an answer in its term", v.key))
 		}
 	} else {
 		switch {
 		case p.woke:
-			w.failf("a waiter got a new key")
+			w.fail("a waiter got a new key")
 		case w.liveTask():
-			w.failf("a new key while the task is not over")
+			w.fail("a new key while the task is not over")
 		case newestOpen:
-			w.failf("a new key while %s may still be repeated", newest)
+			w.fail(fmt.Sprintf("a new key while %s may still be repeated", newest))
 		case w.sticky() && !p.ok:
-			w.failf("a new key without new_task_ok after a POST without an answer")
+			w.fail("a new key without new_task_ok after a POST without an answer")
 		}
 		w.firstSent[v.key] = now
 	}
@@ -547,7 +547,7 @@ func (w *modelWorld) answer(p *modelParticipant, v int) {
 		w.checkCharged(sayError(w.s, "fp", refusal, "", boolPtr(false)))
 	}
 	if v == 1 && (counted == submitRefused) == w.sticky() {
-		w.failf("a refusal counted as %d after a POST without an answer: %t", counted, w.sticky())
+		w.fail(fmt.Sprintf("a refusal counted as %d after a POST without an answer: %t", counted, w.sticky()))
 	}
 }
 
@@ -577,7 +577,7 @@ func (w *modelWorld) checkCounters() {
 	// The bound on entries bounds the tasks under way: each keeps its entry.
 	for id, info := range w.s.tasks {
 		if e := w.s.calls[info.fingerprint]; e == nil || e.taskID != id {
-			w.failf("task %s under way without its entry", id)
+			w.fail(fmt.Sprintf("task %s under way without its entry", id))
 		}
 	}
 	tasks := c.UnknownTasks
@@ -587,8 +587,8 @@ func (w *modelWorld) checkCounters() {
 		bad = true
 	}
 	if bad {
-		w.failf("counters %+v, want sent %d done %d failed %d charged %d uncertain %d pending %d tasks %v",
-			c, sent, w.done, w.failed, w.charged, uncertain, pending, open)
+		w.fail(fmt.Sprintf("counters %+v, want sent %d done %d failed %d charged %d uncertain %d pending %d tasks %v",
+			c, sent, w.done, w.failed, w.charged, uncertain, pending, open))
 	}
 }
 
@@ -657,8 +657,7 @@ var (
 	tick     = modelEvent{kind: evTime, v: 1}
 )
 
-// Sol review 7, finding 1: a confirmed waiter gets the replacement it waited
-// for, not a second one.
+// A confirmed waiter gets the replacement it waited for, not a second one.
 func TestTraceConfirmedWaiterGetsTheReplacement(t *testing.T) {
 	w := replay(t, 2, evc(0, 0), eva(0, 2), termLess, tick, evc(0, 1), evc(1, 1), eva(0, 0), ended("task-1"), evw(1))
 	if len(w.firstSent) != 2 || w.ps[1].state != pIdle {
@@ -682,8 +681,8 @@ func TestTraceWaiterKeepsTheTaskOfItsSubmit(t *testing.T) {
 	replay(t, 2, evc(0, 0), eva(0, 2), evc(0, 0), evc(1, 0), eva(0, 0), ended("task-1"), evc(0, 1), evw(1))
 }
 
-// Sol review 8, finding 1: after a recovered K1 and a confirmed K2 that both
-// ended, a plain call gets the newest task and sends nothing.
+// After a recovered K1 and a confirmed K2 that both ended, a plain call gets
+// the newest task and sends nothing.
 func TestTraceOldHintAfterAReplacementSendsNothing(t *testing.T) {
 	w := replay(t, 1, evc(0, 0), eva(0, 2), evc(0, 0), eva(0, 0), ended("task-1"), evc(0, 1), eva(0, 0), ended("task-2"), evc(0, 0))
 	if len(w.firstSent) != 2 || len(w.posts) != 3 {
@@ -700,8 +699,7 @@ func TestTraceStoredRefusalIsSaidNow(t *testing.T) {
 
 // (d): the entry keeps no list of its submits, so it does not grow.
 func TestCallEntryHasAFixedSize(t *testing.T) {
-	for _, v := range []any{call{}, send{}} {
-		rt := reflect.TypeOf(v)
+	for _, rt := range []reflect.Type{reflect.TypeFor[call](), reflect.TypeFor[send]()} {
 		for i := range rt.NumField() {
 			if k := rt.Field(i).Type.Kind(); k == reflect.Slice || k == reflect.Map {
 				t.Errorf("%s.%s is a %s", rt.Name(), rt.Field(i).Name, k)
@@ -722,8 +720,8 @@ func TestCallEntryHasAFixedSize(t *testing.T) {
 	}
 }
 
-// Sol review 9, finding 1: a lost answer, then a 402 for its repeat, then a
-// plain call: the only POST it makes is with the same key, so no second task.
+// A lost answer, then a 402 for its repeat, then a plain call: the only POST
+// it makes is with the same key, so no second task.
 func TestTraceRepeatAfterARefusalKeepsTheKey(t *testing.T) {
 	w := replay(t, 1, evc(0, 0), eva(0, 2), evc(0, 0), eva(0, 1), evc(0, 0))
 	if len(w.firstSent) != 1 || len(w.posts) != 3 || w.posts[2].key != w.posts[0].key {

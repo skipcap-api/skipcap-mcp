@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "skipcap-mcp",
   "display_name": "SkipCap",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Solve reCAPTCHA, Cloudflare Turnstile, image, grid, and text CAPTCHAs via SkipCap.",
   "author": {
     "name": "SkipCap",

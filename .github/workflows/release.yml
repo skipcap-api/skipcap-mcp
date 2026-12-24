@@ -14,15 +14,15 @@ jobs:
     name: Build and publish release
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           go-version: "1.26"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: "22"
           registry-url: "https://registry.npmjs.org"
@@ -34,7 +34,7 @@ jobs:
           node --test npm/skipcap-mcp/test/launcher.test.mjs
 
       - name: Run GoReleaser
-        uses: goreleaser/goreleaser-action@v6
+        uses: goreleaser/goreleaser-action@v7
         with:
           distribution: goreleaser
           version: "~> v2"
@@ -49,7 +49,7 @@ jobs:
             --version "${GITHUB_REF_NAME}" \
             --tag "${GITHUB_REF_NAME}"
 
-      - name: Upload .mcpb, server.json, and updated checksums.txt
+      - name: Upload .mcpb, server.json, and updated checksums.txt, then publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -58,6 +58,7 @@ jobs:
             dist/server.json \
             dist/checksums.txt \
             --clobber
+          gh release edit "${GITHUB_REF_NAME}" --draft=false
 
       - name: Publish npm packages when NPM_TOKEN is configured
         env:
@@ -67,6 +68,11 @@ jobs:
             echo "NPM_TOKEN secret is not set; skipping npm publish."
             exit 0
           fi
+          ver="${GITHUB_REF_NAME#v}"
+          tag_args=()
+          case "${GITHUB_REF_NAME}" in
+            *-*) tag_args=(--tag next) ;;
+          esac
           for pkg in \
             skipcap-mcp-darwin-arm64 \
             skipcap-mcp-darwin-x64 \
@@ -74,5 +80,21 @@ jobs:
             skipcap-mcp-linux-arm64 \
             skipcap-mcp-win32-x64 \
             skipcap-mcp; do
-            (cd "dist/npm/${pkg}" && npm publish --access public --provenance)
+            if output="$(npm view "${pkg}@${ver}" version 2>&1)"; then
+              if [ "${output}" = "${ver}" ]; then
+                echo "${pkg}@${ver} is already published; skipping."
+                continue
+              fi
+              if [ -z "${output}" ]; then
+                (cd "dist/npm/${pkg}" && npm publish --access public --provenance ${tag_args[@]+"${tag_args[@]}"})
+                continue
+              fi
+              echo "Unexpected output from npm view ${pkg}@${ver}: ${output}" >&2
+              exit 1
+            elif printf '%s\n' "${output}" | grep -qE 'E404|404 Not Found'; then
+              (cd "dist/npm/${pkg}" && npm publish --access public --provenance ${tag_args[@]+"${tag_args[@]}"})
+            else
+              echo "Failed to check ${pkg}@${ver} on npm: ${output}" >&2
+              exit 1
+            fi
           done

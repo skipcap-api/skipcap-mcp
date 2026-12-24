@@ -5,7 +5,7 @@ Give your AI agent five SkipCap MCP tools so it can solve CAPTCHAs on its own wh
 ## What you need
 
 - A SkipCap API key from the [dashboard](https://skipcap.io/en/dashboard) ([sign in](https://skipcap.io/en/sign-in) with Google if you do not have one yet).
-- Node.js 18 or newer to run the server through `npx`, or a downloaded `skipcap-mcp` binary from the release.
+- Node.js 18 or newer to run the server through `npx`, or a downloaded `skipcap-mcp` binary from [GitHub Releases](https://github.com/skipcap-api/skipcap-mcp/releases).
 
 ## Install in your client
 
@@ -38,7 +38,7 @@ codex mcp add skipcap --env SKIPCAP_API_KEY=YOUR_API_KEY -- npx -y skipcap-mcp
 
 ### Cursor
 
-Add to `~/.cursor/mcp.json` and restart Cursor, or open the one-click install link below.
+Add to `~/.cursor/mcp.json` and restart Cursor.
 
 ```json
 {
@@ -56,7 +56,7 @@ Add to `~/.cursor/mcp.json` and restart Cursor, or open the one-click install li
 
 ### Claude Desktop
 
-Save to `claude_desktop_config.json` (`~/Library/Application Support/Claude/` on macOS, `%APPDATA%\Claude\` on Windows), or double-click `skipcap-mcp.mcpb` from the release and enter your key in the prompt.
+Save to `claude_desktop_config.json` (`~/Library/Application Support/Claude/` on macOS, `%APPDATA%\Claude\` on Windows), or double-click `skipcap-mcp.mcpb` from [GitHub Releases](https://github.com/skipcap-api/skipcap-mcp/releases) and enter your key in the prompt.
 
 ```json
 {
@@ -99,17 +99,17 @@ Add to `.vscode/mcp.json`. VS Code asks for your key once and stores it as a sec
 }
 ```
 
-Using a downloaded binary instead of `npx`: set `command` to the full path of `skipcap-mcp` and omit `args`. Verify the archive against `checksums.txt` from the release.
+Using a downloaded binary instead of `npx`: set `command` to the full path of `skipcap-mcp` and omit `args`. Verify the archive against `checksums.txt` from [GitHub Releases](https://github.com/skipcap-api/skipcap-mcp/releases).
 
 ## Five MCP tools
 
 Once connected, the server exposes five tools in a fixed order so agents can solve, wait, report, and inspect types without writing HTTP code.
 
-- `skipcap_solve`: Solve one CAPTCHA (`recaptcha_v2`, `recaptcha_v3`, `turnstile`, `image`, `grid`, or `text`) and wait for the answer or return a `task_id`.
+- `skipcap_solve`: Solve one CAPTCHA (`recaptcha_v2`, `recaptcha_v3` including Enterprise, `turnstile` including the full-page Cloudflare check, `image`, `grid`, or `text`) and wait for the answer or return a `task_id`.
 - `skipcap_get_result`: Wait for the answer of a task that returned `processing` with a `task_id`, without creating a new task.
 - `skipcap_report`: Report `good` or `bad` for a completed task within five minutes after solving.
-- `skipcap_balance`: Show the account balance and session spending counters, or a link to the dashboard if the balance cannot be read.
-- `skipcap_list_types`: List available CAPTCHA types, required fields, and page marks without requiring an API key.
+- `skipcap_balance`: Show the account balance and session spending counters, or a link to the dashboard if the balance cannot be read. Works without `SKIPCAP_API_KEY` for session counters only.
+- `skipcap_list_types`: List available CAPTCHA types, required fields, and page marks without requiring `SKIPCAP_API_KEY` (docs resources starting at `skipcap://docs/llms.txt` also work keyless).
 
 ## Example prompts
 
@@ -123,9 +123,9 @@ Describe the page or file in plain words and let the agent choose the matching t
 
 Optional variables you can add next to `SKIPCAP_API_KEY` in the client configuration:
 
-- `SKIPCAP_MAX_TASKS`: Maximum number of tasks the server may start in one session (default `100`).
-- `SKIPCAP_WAIT_SECONDS`: Seconds a single `skipcap_solve` or `skipcap_get_result` call waits before returning `processing` (default `45`).
-- `SKIPCAP_BASE_URL`: Override the SkipCap API base URL when pointing the server at a custom endpoint.
+- `SKIPCAP_MAX_TASKS`: Maximum number of tasks the server may start in one session (default `100`, `0` for no limit).
+- `SKIPCAP_WAIT_SECONDS`: Seconds a single `skipcap_solve` or `skipcap_get_result` call waits before returning `processing` (`10` to `280`, default `45`, fitting clients with a 60 s timeout).
+- `SKIPCAP_BASE_URL`: Override the SkipCap API base URL (default `https://api.skipcap.io`; HTTPS is required except for localhost).
 
 ## If it does not work
 

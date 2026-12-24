@@ -37,8 +37,8 @@ func loadConfig(getenv func(string) string) (config, error) {
 	}
 	base, err := url.Parse(cfg.baseURL)
 	// The value is not printed: it may carry a login, also without "//".
-	if err != nil || (base.Scheme != "http" && base.Scheme != "https") || base.Hostname() == "" || base.User != nil || base.Opaque != "" {
-		return config{}, fmt.Errorf("SKIPCAP_BASE_URL is not a valid address: it must be https://host, without a login or password")
+	if err != nil || (base.Scheme != "http" && base.Scheme != "https") || base.Hostname() == "" || base.User != nil || base.Opaque != "" || base.RawQuery != "" || base.ForceQuery || base.Fragment != "" {
+		return config{}, fmt.Errorf("SKIPCAP_BASE_URL is not a valid address: it must be https://host, without a login, password, query or fragment")
 	}
 	// The key goes in every request: plain http only to this computer.
 	if base.Scheme == "http" && !isLoopbackHost(base.Hostname()) {
@@ -64,9 +64,9 @@ func loadConfig(getenv func(string) string) (config, error) {
 func loadConfigFromEnv() (config, error) { return loadConfig(os.Getenv) }
 
 func isLoopbackHost(host string) bool {
-	if host == "localhost" {
+	if strings.EqualFold(host, "localhost") {
 		return true
 	}
 	addr, err := netip.ParseAddr(host)
-	return err == nil && addr.IsLoopback()
+	return err == nil && addr.Unmap().IsLoopback()
 }

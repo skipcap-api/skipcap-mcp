@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.1
+
+Release pipeline, packaging, and documentation updates.
+
+- Keep GitHub Releases in draft until `.mcpb`, `server.json`, and updated
+  `checksums.txt` are uploaded, then publish atomically.
+- Make npm package publishing idempotent per version and tag prerelease
+  versions (`vX.Y.Z-*`) under `next`.
+- Upgrade GitHub Actions workflows to Node 24-compatible action majors.
+- Guard signal forwarding in the npm launcher against exit-race errors and
+  remove the redundant `skipcap-mcp-bin` entry from platform packages.
+- Refresh embedded SkipCap docs, add explicit GitHub Releases links, and align
+  `README.md` with the MCP documentation guide.
+- Security, reliability, and comment hygiene improvements across the server.
+
 ## 0.1.0
 
 First release.

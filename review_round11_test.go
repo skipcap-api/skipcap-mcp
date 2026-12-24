@@ -12,10 +12,9 @@ import (
 	"time"
 )
 
-// Sol review 11, finding 1. Go cannot build a time whose calendar moved and
-// whose monotonic reading did not, so the test pins both halves: the session
-// keeps the first send of a key without a monotonic reading, and a calendar
-// past the term stops every send of that key.
+// Go cannot build a time whose calendar moved and whose monotonic reading did
+// not, so the test pins both halves: the session keeps the first send of a key
+// without a monotonic reading, and a calendar past the term stops every send of that key.
 func TestKeyAgeRunsOnTheCalendar(t *testing.T) {
 	s := newSession(0)
 	lostFirstSend(s) // the real clock, with its monotonic reading

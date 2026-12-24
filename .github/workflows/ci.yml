@@ -13,8 +13,8 @@ jobs:
     name: Go vet, test, and cross-build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
         with:
           go-version: "1.26"
       - run: go vet ./...
@@ -29,8 +29,8 @@ jobs:
     name: Launcher tests and staging script check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: "22"
       - run: node --test npm/skipcap-mcp/test/launcher.test.mjs

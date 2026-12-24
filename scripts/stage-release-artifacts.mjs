@@ -291,9 +291,6 @@ function stageNpmPackages(repoRoot, distDir, version, resolvedBinaries) {
       },
       os: [target.os],
       cpu: [target.cpu],
-      bin: {
-        "skipcap-mcp-bin": `bin/${target.binary}`,
-      },
       files: ["bin", "LICENSE", "README.md"],
     });
   }

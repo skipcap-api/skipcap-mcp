@@ -58,9 +58,17 @@ func main() {
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "--version", "-version", "version":
+			if len(os.Args) != 2 {
+				fmt.Fprintf(os.Stderr, "skipcap-mcp: unexpected arguments after %q\n\n%s", os.Args[1], usage)
+				os.Exit(2)
+			}
 			fmt.Printf("skipcap-mcp %s (%s)\n", version, buildCommit())
 			return
 		case "--help", "-help", "-h", "help":
+			if len(os.Args) != 2 {
+				fmt.Fprintf(os.Stderr, "skipcap-mcp: unexpected arguments after %q\n\n%s", os.Args[1], usage)
+				os.Exit(2)
+			}
 			fmt.Print(usage)
 			return
 		default:

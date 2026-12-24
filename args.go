@@ -14,8 +14,8 @@ import (
 	skipcap "github.com/skipcap-api/skipcap-go"
 )
 
-// flexInt takes 4 and "4": weak agents send numbers as strings. set tells a
-// given 0 from a missing field; "" and null count as missing.
+// flexInt accepts 4 and "4" because callers sometimes send integers as strings.
+// set distinguishes an explicit 0 from a missing field; "" and null count as missing.
 type flexInt struct {
 	n   int
 	set bool
@@ -79,7 +79,7 @@ var solveFields = []string{
 
 var captchaTypes = []string{"recaptcha_v2", "recaptcha_v3", "turnstile", "image", "grid", "text"}
 
-// fieldTypes: the types each optional field belongs to (server-behavior.md §6).
+// fieldTypes maps each optional field to the CAPTCHA types that accept it.
 var fieldTypes = map[string][]string{
 	"site_key":       {"recaptcha_v2", "recaptcha_v3", "turnstile"},
 	"page_url":       {"recaptcha_v2", "recaptcha_v3", "turnstile"},
@@ -154,7 +154,7 @@ var required = map[string][]string{
 	"text":         {"text"},
 }
 
-// validate checks the fields of the type before any task (server-behavior.md §6).
+// validate checks the fields for the requested type before creating a task.
 func (a solveArgs) validate() *toolError {
 	if a.Type == "" {
 		return errArguments("type is missing; pass one of " + fieldList(captchaTypes) + ".")
@@ -232,8 +232,7 @@ func (a solveArgs) proxy() (*skipcap.TaskProxy, *toolError) {
 
 var uuidKey = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
-// checkSiteKey stops a widget of another vendor or of the other kind before a
-// paid task (server-behavior.md §7).
+// checkSiteKey rejects a widget from another vendor or mismatched type before creating a task.
 func checkSiteKey(captchaType, key string) *toolError {
 	if key == "" {
 		return nil
