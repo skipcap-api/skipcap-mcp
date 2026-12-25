@@ -8,11 +8,11 @@ const path = require("node:path");
 const RELEASES_URL = "https://github.com/skipcap-api/skipcap-mcp/releases";
 
 const PLATFORM_PACKAGES = {
-  "darwin-arm64": { pkg: "skipcap-mcp-darwin-arm64", binary: "skipcap-mcp" },
-  "darwin-x64": { pkg: "skipcap-mcp-darwin-x64", binary: "skipcap-mcp" },
-  "linux-x64": { pkg: "skipcap-mcp-linux-x64", binary: "skipcap-mcp" },
-  "linux-arm64": { pkg: "skipcap-mcp-linux-arm64", binary: "skipcap-mcp" },
-  "win32-x64": { pkg: "skipcap-mcp-win32-x64", binary: "skipcap-mcp.exe" },
+  "darwin-arm64": { pkg: "@skipcap/mcp-darwin-arm64", binary: "skipcap-mcp" },
+  "darwin-x64": { pkg: "@skipcap/mcp-darwin-x64", binary: "skipcap-mcp" },
+  "linux-x64": { pkg: "@skipcap/mcp-linux-x64", binary: "skipcap-mcp" },
+  "linux-arm64": { pkg: "@skipcap/mcp-linux-arm64", binary: "skipcap-mcp" },
+  "win32-x64": { pkg: "@skipcap/mcp-win32-x64", binary: "skipcap-mcp.exe" },
 };
 
 function getPlatformTarget(platform, arch) {

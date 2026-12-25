@@ -292,3 +292,35 @@ func TestCLIRejectsExtraArgsAfterFlags(t *testing.T) {
 		}
 	}
 }
+
+func TestAuthRefusalIsNotUncertainOrCharged(t *testing.T) {
+	cases := []struct {
+		name   string
+		status int
+		code   string
+	}{
+		{"invalid_api_key", http.StatusUnauthorized, "invalid_api_key"},
+		{"insufficient_scope", http.StatusForbidden, "insufficient_scope"},
+		{"ip_not_allowed", http.StatusForbidden, "ip_not_allowed"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			api := newFakeAPI(t)
+			api.submitReply = apiErrorReply(tc.status, tc.code, 0)
+			c := connect(t, testConfig(api), nil)
+
+			res := c.call("skipcap_solve", turnstileArgs)
+			if !res.isError || res.errorCode() != tc.code || res.errorAction() != actionStop {
+				t.Fatalf("result: %+v", res)
+			}
+			mustContain(t, res.text, "charged: false")
+			mustContain(t, res.structuredJSON(), `"charged":false`)
+
+			balance := c.call("skipcap_balance", `{}`)
+			mustContain(t, balance.text, "This session: 0 tasks sent", "Session limit: 100 tasks, 100 left.")
+			if strings.Contains(balance.text, "Outcome not known") || strings.Contains(balance.structuredJSON(), "unknown_without_task_id") {
+				t.Fatalf("auth refusal left uncertain session state: %s\n%s", balance.text, balance.structuredJSON())
+			}
+		})
+	}
+}

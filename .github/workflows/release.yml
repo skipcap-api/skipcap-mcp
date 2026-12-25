@@ -74,11 +74,11 @@ jobs:
             *-*) tag_args=(--tag next) ;;
           esac
           for pkg in \
-            skipcap-mcp-darwin-arm64 \
-            skipcap-mcp-darwin-x64 \
-            skipcap-mcp-linux-x64 \
-            skipcap-mcp-linux-arm64 \
-            skipcap-mcp-win32-x64 \
+            @skipcap/mcp-darwin-arm64 \
+            @skipcap/mcp-darwin-x64 \
+            @skipcap/mcp-linux-x64 \
+            @skipcap/mcp-linux-arm64 \
+            @skipcap/mcp-win32-x64 \
             skipcap-mcp; do
             if output="$(npm view "${pkg}@${ver}" version 2>&1)"; then
               if [ "${output}" = "${ver}" ]; then

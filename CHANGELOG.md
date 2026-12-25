@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.2
+
+Bug fixes, packaging, and documentation updates.
+
+- Treat HTTP `401` and `403` responses from `POST /api/submit` as refused
+  requests (`charged: false`) so invalid or unpermitted API keys do not leave
+  an unknown-outcome warning in `skipcap_balance` or consume the session task
+  limit.
+- Move platform-specific optional npm packages to the `@skipcap/mcp-*` scope
+  (keeping the `skipcap-mcp` entrypoint package unchanged) so Windows
+  (`win32-x64`) installs cleanly via `npx -y skipcap-mcp`.
+- Refresh embedded SkipCap documentation resources with the Official SDKs
+  section.
+
 ## 0.1.1
 
 Release pipeline, packaging, and documentation updates.

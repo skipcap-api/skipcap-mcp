@@ -290,10 +290,10 @@ func sayError(sess *session, fp string, e *toolError, taskID string, charged *bo
 	return errorResult(e, taskID, charged)
 }
 
-// refused: the API refused the arguments (400, 422) or the balance (402), so
-// the submit created no task: a repeat with the same Idempotency-Key would have
-// got the task instead. A limit, a server error or no answer leaves the
-// outcome unknown.
+// refused: the API refused the auth (401, 403), the arguments (400, 422), or
+// the balance (402) before task creation, so the submit created no task: a
+// repeat with the same Idempotency-Key would have got the task instead. A
+// limit, a server error or no answer leaves the outcome unknown.
 func refused(err error) bool {
 	var e *skipcap.Error
 	if !errors.As(err, &e) {
@@ -302,8 +302,9 @@ func refused(err error) bool {
 	if e.Kind == skipcap.KindDeadlineExceeded && e.Cause != nil {
 		return refused(e.Cause)
 	}
-	return e.Status == http.StatusBadRequest || e.Status == http.StatusUnprocessableEntity ||
-		e.Status == http.StatusPaymentRequired
+	return e.Status == http.StatusBadRequest || e.Status == http.StatusUnauthorized ||
+		e.Status == http.StatusPaymentRequired || e.Status == http.StatusForbidden ||
+		e.Status == http.StatusUnprocessableEntity
 }
 
 func prependText(res *mcp.CallToolResult, line string) {

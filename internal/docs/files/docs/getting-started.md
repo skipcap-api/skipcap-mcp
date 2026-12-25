@@ -77,6 +77,54 @@ curl https://api.skipcap.io/api/submit \
 
 Once you have used the answer on your site, send `POST /api/report` with the `task_id` and `result`: `bad` if the site rejected the answer, `good` if it accepted it, for example `{"task_id": "...", "result": "bad"}`. Reports are accepted within 5 minutes after the task is solved. They show us answers that sites reject.
 
+## Official SDKs
+
+Use an official client instead of writing the waiting and retry loop yourself. Every SDK covers image, text, grid, reCAPTCHA v2/v3 (including Enterprise), Cloudflare Turnstile and the challenge page, returns typed results and errors, and reads `SKIPCAP_API_KEY` from the environment.
+
+### Python (Python 3.11+)
+
+[GitHub](https://github.com/skipcap-api/skipcap-python) · [PyPI](https://pypi.org/project/skipcap/)
+
+```sh
+pip install skipcap
+```
+
+### TypeScript / Node.js (Node.js 22.12+ (ESM))
+
+[GitHub](https://github.com/skipcap-api/skipcap-typescript) · [npm](https://www.npmjs.com/package/skipcap)
+
+```sh
+npm install skipcap
+```
+
+### Go (Go 1.26+)
+
+[GitHub](https://github.com/skipcap-api/skipcap-go) · [pkg.go.dev](https://pkg.go.dev/github.com/skipcap-api/skipcap-go)
+
+```sh
+go get github.com/skipcap-api/skipcap-go
+```
+
+### PHP (PHP 8.3+ (PSR-18))
+
+[GitHub](https://github.com/skipcap-api/skipcap-php) · [Packagist](https://packagist.org/packages/skipcap/skipcap)
+
+```sh
+composer require skipcap/skipcap
+```
+
+### Rust (Rust 1.85+ (tokio + reqwest))
+
+[GitHub](https://github.com/skipcap-api/skipcap-rust)
+
+```toml
+skipcap = { git = "https://github.com/skipcap-api/skipcap-rust", tag = "v0.1.0" }
+```
+
+PHP uses any PSR-18 HTTP client (for example `guzzlehttp/guzzle`): set a 5 s connect timeout, a 65–75 s total timeout, and turn redirects off.
+
+Add the Rust line under `[dependencies]` in `Cargo.toml` to install the `v0.1.0` tag directly from Git.
+
 ## Guides
 
 - [reCAPTCHA in Python](https://skipcap.io/docs/recaptcha-python.md): get a v2 or v3 token with `requests` and send it with the form.

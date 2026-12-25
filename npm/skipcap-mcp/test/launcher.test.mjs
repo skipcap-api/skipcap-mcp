@@ -35,23 +35,23 @@ class FakeChild extends EventEmitter {
 
 test("maps all five supported platforms to the right package and binary", () => {
   assert.deepEqual(launcher.getPlatformTarget("darwin", "arm64"), {
-    pkg: "skipcap-mcp-darwin-arm64",
+    pkg: "@skipcap/mcp-darwin-arm64",
     binary: "skipcap-mcp",
   });
   assert.deepEqual(launcher.getPlatformTarget("darwin", "x64"), {
-    pkg: "skipcap-mcp-darwin-x64",
+    pkg: "@skipcap/mcp-darwin-x64",
     binary: "skipcap-mcp",
   });
   assert.deepEqual(launcher.getPlatformTarget("linux", "x64"), {
-    pkg: "skipcap-mcp-linux-x64",
+    pkg: "@skipcap/mcp-linux-x64",
     binary: "skipcap-mcp",
   });
   assert.deepEqual(launcher.getPlatformTarget("linux", "arm64"), {
-    pkg: "skipcap-mcp-linux-arm64",
+    pkg: "@skipcap/mcp-linux-arm64",
     binary: "skipcap-mcp",
   });
   assert.deepEqual(launcher.getPlatformTarget("win32", "x64"), {
-    pkg: "skipcap-mcp-win32-x64",
+    pkg: "@skipcap/mcp-win32-x64",
     binary: "skipcap-mcp.exe",
   });
   assert.equal(launcher.getPlatformTarget("freebsd", "x64"), null);
@@ -62,12 +62,12 @@ test("maps all five supported platforms to the right package and binary", () => 
 test("resolves platform binary relative to package.json", () => {
   const target = launcher.getPlatformTarget("linux", "x64");
   const resolved = launcher.resolveBinaryPath(target, (id) => {
-    assert.equal(id, "skipcap-mcp-linux-x64/package.json");
-    return "/opt/node_modules/skipcap-mcp-linux-x64/package.json";
+    assert.equal(id, "@skipcap/mcp-linux-x64/package.json");
+    return "/opt/node_modules/@skipcap/mcp-linux-x64/package.json";
   });
   assert.equal(
     resolved,
-    path.join("/opt/node_modules/skipcap-mcp-linux-x64", "bin", "skipcap-mcp"),
+    path.join("/opt/node_modules/@skipcap/mcp-linux-x64", "bin", "skipcap-mcp"),
   );
 });
 
@@ -120,7 +120,7 @@ test("prints releases URL and exits non-zero when platform binary is missing", (
 
   assert.equal(spawned, false);
   assert.equal(exitCode, 1);
-  assert.match(stderr.text(), /skipcap-mcp-darwin-arm64/);
+  assert.match(stderr.text(), /@skipcap\/mcp-darwin-arm64/);
   assert.match(stderr.text(), /https:\/\/github\.com\/skipcap-api\/skipcap-mcp\/releases/);
 });
 
@@ -135,7 +135,7 @@ test("spawns resolved binary with inherited stdio and forwards exit code", () =>
     platform: "linux",
     arch: "arm64",
     args: ["--version"],
-    resolve: () => "/pkg/skipcap-mcp-linux-arm64/package.json",
+    resolve: () => "/pkg/@skipcap/mcp-linux-arm64/package.json",
     spawn(cmd, args, opts) {
       captured = { cmd, args, opts };
       return child;
@@ -148,7 +148,7 @@ test("spawns resolved binary with inherited stdio and forwards exit code", () =>
   });
 
   assert.deepEqual(captured, {
-    cmd: path.join("/pkg/skipcap-mcp-linux-arm64", "bin", "skipcap-mcp"),
+    cmd: path.join("/pkg/@skipcap/mcp-linux-arm64", "bin", "skipcap-mcp"),
     args: ["--version"],
     opts: { stdio: "inherit" },
   });
@@ -171,7 +171,7 @@ test("forwards signals to child and removes listeners on exit", () => {
     platform: "darwin",
     arch: "x64",
     args: [],
-    resolve: () => "/pkg/skipcap-mcp-darwin-x64/package.json",
+    resolve: () => "/pkg/@skipcap/mcp-darwin-x64/package.json",
     spawn: () => child,
     stderr,
     proc,
@@ -198,7 +198,7 @@ test("reports spawn errors to stderr and exits 1", () => {
     platform: "win32",
     arch: "x64",
     args: [],
-    resolve: () => "C:\\pkg\\skipcap-mcp-win32-x64\\package.json",
+    resolve: () => "C:\\pkg\\@skipcap\\mcp-win32-x64\\package.json",
     spawn: () => child,
     stderr,
     proc,
@@ -230,7 +230,7 @@ test("ignores kill errors when child exits during signal forwarding", () => {
     platform: "win32",
     arch: "x64",
     args: [],
-    resolve: () => "C:\\pkg\\skipcap-mcp-win32-x64\\package.json",
+    resolve: () => "C:\\pkg\\@skipcap\\mcp-win32-x64\\package.json",
     spawn: () => child,
     stderr,
     proc,

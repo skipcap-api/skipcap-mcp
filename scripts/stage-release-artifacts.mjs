@@ -13,7 +13,7 @@ const TARGETS = [
   {
     goos: "darwin",
     goarch: "arm64",
-    npmPkg: "skipcap-mcp-darwin-arm64",
+    npmPkg: "@skipcap/mcp-darwin-arm64",
     os: "darwin",
     cpu: "arm64",
     binary: "skipcap-mcp",
@@ -22,7 +22,7 @@ const TARGETS = [
   {
     goos: "darwin",
     goarch: "amd64",
-    npmPkg: "skipcap-mcp-darwin-x64",
+    npmPkg: "@skipcap/mcp-darwin-x64",
     os: "darwin",
     cpu: "x64",
     binary: "skipcap-mcp",
@@ -31,7 +31,7 @@ const TARGETS = [
   {
     goos: "linux",
     goarch: "amd64",
-    npmPkg: "skipcap-mcp-linux-x64",
+    npmPkg: "@skipcap/mcp-linux-x64",
     os: "linux",
     cpu: "x64",
     binary: "skipcap-mcp",
@@ -40,7 +40,7 @@ const TARGETS = [
   {
     goos: "linux",
     goarch: "arm64",
-    npmPkg: "skipcap-mcp-linux-arm64",
+    npmPkg: "@skipcap/mcp-linux-arm64",
     os: "linux",
     cpu: "arm64",
     binary: "skipcap-mcp",
@@ -49,7 +49,7 @@ const TARGETS = [
   {
     goos: "windows",
     goarch: "amd64",
-    npmPkg: "skipcap-mcp-win32-x64",
+    npmPkg: "@skipcap/mcp-win32-x64",
     os: "win32",
     cpu: "x64",
     binary: "skipcap-mcp.exe",
@@ -291,6 +291,9 @@ function stageNpmPackages(repoRoot, distDir, version, resolvedBinaries) {
       },
       os: [target.os],
       cpu: [target.cpu],
+      publishConfig: {
+        access: "public",
+      },
       files: ["bin", "LICENSE", "README.md"],
     });
   }

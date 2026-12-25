@@ -7,12 +7,12 @@
     "url": "https://github.com/skipcap-api/skipcap-mcp",
     "source": "github"
   },
-  "version": "0.1.1",
+  "version": "0.1.2",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "skipcap-mcp",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
@@ -28,8 +28,8 @@
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/skipcap-api/skipcap-mcp/releases/download/v0.1.1/skipcap-mcp.mcpb",
-      "version": "0.1.1",
+      "identifier": "https://github.com/skipcap-api/skipcap-mcp/releases/download/v0.1.2/skipcap-mcp.mcpb",
+      "version": "0.1.2",
       "fileSha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "transport": {
         "type": "stdio"
