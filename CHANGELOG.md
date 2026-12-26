@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.3
+
+Documentation fix.
+
+- Place `--env` before `--transport stdio --scope user` in the Claude Code
+  `claude mcp add` install snippet in `README.md` and embedded `docs/mcp.md`
+  so the CLI parser does not treat the server name `skipcap` as an environment
+  variable.
+
 ## 0.1.2
 
 Bug fixes, packaging, and documentation updates.

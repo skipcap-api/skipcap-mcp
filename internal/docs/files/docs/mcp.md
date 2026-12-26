@@ -16,7 +16,7 @@ Pick your MCP client below and replace `YOUR_API_KEY` with your key from the [da
 Adds the `skipcap` server to your user profile in Claude Code over stdio.
 
 ```sh
-claude mcp add --transport stdio --scope user --env SKIPCAP_API_KEY=YOUR_API_KEY skipcap -- npx -y skipcap-mcp
+claude mcp add --env SKIPCAP_API_KEY=YOUR_API_KEY --transport stdio --scope user skipcap -- npx -y skipcap-mcp
 ```
 
 ### Codex

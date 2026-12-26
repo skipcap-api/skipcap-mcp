@@ -35,7 +35,7 @@ The recommended way on macOS, Linux and Windows is `npx -y skipcap-mcp` (require
 Claude Code:
 
 ```sh
-claude mcp add --transport stdio --scope user --env SKIPCAP_API_KEY=YOUR_API_KEY skipcap -- npx -y skipcap-mcp
+claude mcp add --env SKIPCAP_API_KEY=YOUR_API_KEY --transport stdio --scope user skipcap -- npx -y skipcap-mcp
 ```
 
 Codex:
