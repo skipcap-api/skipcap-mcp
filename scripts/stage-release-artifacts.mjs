@@ -206,7 +206,26 @@ function loadArtifactsIndex(distDir) {
   return Array.isArray(parsed) ? parsed : null;
 }
 
+function resolveContainedBinary(realDistDir, candidatePath, expectedName) {
+  if (!fs.existsSync(candidatePath)) {
+    return null;
+  }
+  const realCandidate = fs.realpathSync(candidatePath);
+  if (!realCandidate.startsWith(`${realDistDir}${path.sep}`)) {
+    throw new Error(`Artifact path escapes dist directory: ${candidatePath}`);
+  }
+  if (path.basename(realCandidate) !== expectedName) {
+    throw new Error(`Unexpected binary filename for ${expectedName}: ${realCandidate}`);
+  }
+  const stat = fs.statSync(realCandidate);
+  if (!stat.isFile()) {
+    throw new Error(`Artifact path is not a regular file: ${realCandidate}`);
+  }
+  return realCandidate;
+}
+
 function findBinary(distDir, artifactsIndex, target) {
+  const realDistDir = fs.realpathSync(distDir);
   if (artifactsIndex) {
     const match = artifactsIndex.find(
       (item) =>
@@ -220,18 +239,24 @@ function findBinary(distDir, artifactsIndex, target) {
       const candidate = path.isAbsolute(match.path)
         ? match.path
         : path.resolve(distDir, "..", match.path);
-      if (fs.existsSync(candidate)) {
-        return candidate;
+      const resolved = resolveContainedBinary(realDistDir, candidate, target.binary);
+      if (resolved) {
+        return resolved;
       }
       const distRelative = path.resolve(distDir, match.path);
-      if (fs.existsSync(distRelative)) {
-        return distRelative;
+      const resolvedRelative = resolveContainedBinary(realDistDir, distRelative, target.binary);
+      if (resolvedRelative) {
+        return resolvedRelative;
       }
     }
   }
 
-  const direct = path.join(distDir, `${target.goos}_${target.goarch}`, target.binary);
-  if (fs.existsSync(direct)) {
+  const direct = resolveContainedBinary(
+    realDistDir,
+    path.join(distDir, `${target.goos}_${target.goarch}`, target.binary),
+    target.binary,
+  );
+  if (direct) {
     return direct;
   }
 
@@ -242,9 +267,13 @@ function findBinary(distDir, artifactsIndex, target) {
       continue;
     }
     if (pattern.test(entry.name)) {
-      const candidate = path.join(distDir, entry.name, target.binary);
-      if (fs.existsSync(candidate)) {
-        return candidate;
+      const resolved = resolveContainedBinary(
+        realDistDir,
+        path.join(distDir, entry.name, target.binary),
+        target.binary,
+      );
+      if (resolved) {
+        return resolved;
       }
     }
   }
