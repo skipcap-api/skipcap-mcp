@@ -1,8 +1,8 @@
 {
   "name": "skipcap-mcp",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "mcpName": "io.skipcap/skipcap",
-  "description": "Solve reCAPTCHA, Cloudflare Turnstile, image, grid, and text CAPTCHAs via SkipCap.",
+  "description": "Solve reCAPTCHA, Cloudflare Turnstile, AWS WAF, image, grid, and text CAPTCHAs via SkipCap.",
   "license": "MIT",
   "author": "SkipCap <support@skipcap.io>",
   "homepage": "https://skipcap.io",
@@ -22,10 +22,10 @@
     "node": ">=18"
   },
   "optionalDependencies": {
-    "@skipcap/mcp-darwin-arm64": "0.1.3",
-    "@skipcap/mcp-darwin-x64": "0.1.3",
-    "@skipcap/mcp-linux-x64": "0.1.3",
-    "@skipcap/mcp-linux-arm64": "0.1.3",
-    "@skipcap/mcp-win32-x64": "0.1.3"
+    "@skipcap/mcp-darwin-arm64": "0.2.0",
+    "@skipcap/mcp-darwin-x64": "0.2.0",
+    "@skipcap/mcp-linux-x64": "0.2.0",
+    "@skipcap/mcp-linux-arm64": "0.2.0",
+    "@skipcap/mcp-win32-x64": "0.2.0"
   }
 }

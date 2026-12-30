@@ -52,50 +52,62 @@ type proxyArgs struct {
 }
 
 type solveArgs struct {
-	Type          string          `json:"type"`
-	SiteKey       string          `json:"site_key"`
-	PageURL       string          `json:"page_url"`
-	Action        string          `json:"action"`
-	Data          string          `json:"data"`
-	PageData      string          `json:"page_data"`
-	UserAgent     string          `json:"user_agent"`
-	Proxy         json.RawMessage `json:"proxy"`
-	ImagePath     string          `json:"image_path"`
-	ImageURL      string          `json:"image_url"`
-	ImageBase64   string          `json:"image_base64"`
-	Instructions  string          `json:"instructions"`
-	Rows          flexInt         `json:"rows"`
-	Cols          flexInt         `json:"cols"`
-	Text          string          `json:"text"`
-	CaseSensitive bool            `json:"case_sensitive"`
-	NewTaskOK     bool            `json:"new_task_ok"`
+	Type            string          `json:"type"`
+	SiteKey         string          `json:"site_key"`
+	PageURL         string          `json:"page_url"`
+	Action          string          `json:"action"`
+	Data            string          `json:"data"`
+	PageData        string          `json:"page_data"`
+	Key             string          `json:"key"`
+	IV              string          `json:"iv"`
+	Context         string          `json:"context"`
+	ChallengeScript string          `json:"challenge_script"`
+	CaptchaScript   string          `json:"captcha_script"`
+	UserAgent       string          `json:"user_agent"`
+	Proxy           json.RawMessage `json:"proxy"`
+	ImagePath       string          `json:"image_path"`
+	ImageURL        string          `json:"image_url"`
+	ImageBase64     string          `json:"image_base64"`
+	Instructions    string          `json:"instructions"`
+	Rows            flexInt         `json:"rows"`
+	Cols            flexInt         `json:"cols"`
+	Text            string          `json:"text"`
+	CaseSensitive   bool            `json:"case_sensitive"`
+	NewTaskOK       bool            `json:"new_task_ok"`
 }
 
 var solveFields = []string{
-	"type", "site_key", "page_url", "action", "data", "page_data", "user_agent", "proxy",
+	"type", "site_key", "page_url", "action", "data", "page_data",
+	"key", "iv", "context", "challenge_script", "captcha_script",
+	"user_agent", "proxy",
 	"image_path", "image_url", "image_base64", "instructions", "rows", "cols", "text", "case_sensitive",
 	"new_task_ok",
 }
 
-var captchaTypes = []string{"recaptcha_v2", "recaptcha_v3", "turnstile", "image", "grid", "text"}
+var captchaTypes = []string{"recaptcha_v2", "recaptcha_v3", "turnstile", "aws_waf", "image", "grid", "text"}
 
 // fieldTypes maps each optional field to the CAPTCHA types that accept it.
 var fieldTypes = map[string][]string{
-	"site_key":       {"recaptcha_v2", "recaptcha_v3", "turnstile"},
-	"page_url":       {"recaptcha_v2", "recaptcha_v3", "turnstile"},
-	"action":         {"recaptcha_v3", "turnstile"},
-	"data":           {"turnstile"},
-	"page_data":      {"turnstile"},
-	"user_agent":     {"turnstile"},
-	"proxy":          {"recaptcha_v2", "turnstile"},
-	"image_path":     {"image", "grid"},
-	"image_url":      {"image", "grid"},
-	"image_base64":   {"image", "grid"},
-	"instructions":   {"image", "grid", "text"},
-	"rows":           {"grid"},
-	"cols":           {"grid"},
-	"text":           {"text"},
-	"case_sensitive": {"image"},
+	"site_key":         {"recaptcha_v2", "recaptcha_v3", "turnstile"},
+	"page_url":         {"recaptcha_v2", "recaptcha_v3", "turnstile", "aws_waf"},
+	"action":           {"recaptcha_v3", "turnstile"},
+	"data":             {"turnstile"},
+	"page_data":        {"turnstile"},
+	"key":              {"aws_waf"},
+	"iv":               {"aws_waf"},
+	"context":          {"aws_waf"},
+	"challenge_script": {"aws_waf"},
+	"captcha_script":   {"aws_waf"},
+	"user_agent":       {"turnstile", "aws_waf"},
+	"proxy":            {"recaptcha_v2", "turnstile", "aws_waf"},
+	"image_path":       {"image", "grid"},
+	"image_url":        {"image", "grid"},
+	"image_base64":     {"image", "grid"},
+	"instructions":     {"image", "grid", "text"},
+	"rows":             {"grid"},
+	"cols":             {"grid"},
+	"text":             {"text"},
+	"case_sensitive":   {"image"},
 }
 
 func parseSolveArgs(raw json.RawMessage) (solveArgs, *toolError) {
@@ -104,6 +116,7 @@ func parseSolveArgs(raw json.RawMessage) (solveArgs, *toolError) {
 		return args, problem
 	}
 	trim := []*string{&args.Type, &args.SiteKey, &args.PageURL, &args.Action, &args.Data, &args.PageData,
+		&args.Key, &args.IV, &args.Context, &args.ChallengeScript, &args.CaptchaScript,
 		&args.UserAgent, &args.ImagePath, &args.ImageURL, &args.Instructions, &args.Text}
 	for _, field := range trim {
 		*field = strings.TrimSpace(*field)
@@ -116,21 +129,26 @@ func parseSolveArgs(raw json.RawMessage) (solveArgs, *toolError) {
 // counts as not given.
 func (a solveArgs) given() []string {
 	values := map[string]bool{
-		"site_key":       a.SiteKey != "",
-		"page_url":       a.PageURL != "",
-		"action":         a.Action != "",
-		"data":           a.Data != "",
-		"page_data":      a.PageData != "",
-		"user_agent":     a.UserAgent != "",
-		"proxy":          hasProxy(a.Proxy),
-		"image_path":     a.ImagePath != "",
-		"image_url":      a.ImageURL != "",
-		"image_base64":   strings.TrimSpace(a.ImageBase64) != "",
-		"instructions":   a.Instructions != "",
-		"rows":           a.Rows.set,
-		"cols":           a.Cols.set,
-		"text":           a.Text != "",
-		"case_sensitive": a.CaseSensitive,
+		"site_key":         a.SiteKey != "",
+		"page_url":         a.PageURL != "",
+		"action":           a.Action != "",
+		"data":             a.Data != "",
+		"page_data":        a.PageData != "",
+		"key":              a.Key != "",
+		"iv":               a.IV != "",
+		"context":          a.Context != "",
+		"challenge_script": a.ChallengeScript != "",
+		"captcha_script":   a.CaptchaScript != "",
+		"user_agent":       a.UserAgent != "",
+		"proxy":            hasProxy(a.Proxy),
+		"image_path":       a.ImagePath != "",
+		"image_url":        a.ImageURL != "",
+		"image_base64":     strings.TrimSpace(a.ImageBase64) != "",
+		"instructions":     a.Instructions != "",
+		"rows":             a.Rows.set,
+		"cols":             a.Cols.set,
+		"text":             a.Text != "",
+		"case_sensitive":   a.CaseSensitive,
 	}
 	var names []string
 	for _, name := range solveFields {
@@ -150,6 +168,7 @@ var required = map[string][]string{
 	"recaptcha_v2": {"site_key", "page_url"},
 	"recaptcha_v3": {"site_key", "page_url", "action"},
 	"turnstile":    {"site_key", "page_url"},
+	"aws_waf":      {"page_url", "proxy"},
 	"grid":         {"instructions"},
 	"text":         {"text"},
 }
@@ -198,6 +217,23 @@ func (a solveArgs) validate() *toolError {
 		page, err := url.Parse(a.PageURL)
 		if err != nil || (page.Scheme != "http" && page.Scheme != "https") || page.Hostname() == "" {
 			return errArguments("page_url must be the full address of the page, starting with https:// or http:// and a host.")
+		}
+	}
+	hasKey, hasIV, hasCtx := a.Key != "", a.IV != "", a.Context != ""
+	if (hasKey || hasIV || hasCtx) && !(hasKey && hasIV && hasCtx) {
+		return errArguments("key, iv and context go together: pass all three or leave all three out.")
+	}
+	for _, script := range []struct {
+		name, value string
+	}{
+		{"challenge_script", a.ChallengeScript},
+		{"captcha_script", a.CaptchaScript},
+	} {
+		if script.value != "" {
+			u, err := url.Parse(script.value)
+			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+				return errArguments(script.name + " must be a full http:// or https:// URL with a host.")
+			}
 		}
 	}
 	if _, err := a.proxy(); err != nil {

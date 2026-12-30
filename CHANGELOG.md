@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0
+
+AWS WAF support and refreshed embedded documentation.
+
+- Add `aws_waf` task type to `skipcap_solve` and `skipcap_list_types` for AWS WAF
+  silent JS challenges and interactive CAPTCHAs (`aws-waf-token`), requiring
+  `page_url` and `proxy` with optional `user_agent`, `key`, `iv`, `context`,
+  `challenge_script`, and `captcha_script`.
+- Add `invalid_params` and `aws_waf_not_configured` error guidance and refresh
+  embedded SkipCap documentation resources with the AWS WAF guide.
+
 ## 0.1.3
 
 Documentation fix.

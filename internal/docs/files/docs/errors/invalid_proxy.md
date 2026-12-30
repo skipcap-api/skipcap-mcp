@@ -4,7 +4,7 @@ The proxy is invalid
 
 ## What it means
 
-`options.proxy` of a `recaptcha_v2` or `turnstile` task is not a valid proxy: it is not an object, a field is missing or wrong, or the proxy host is not a public address.
+`options.proxy` of a `recaptcha_v2`, `turnstile` or `aws_waf` task is not a valid proxy: it is not an object, a field is missing or wrong, or the proxy host is not a public address.
 
 ## What to do
 

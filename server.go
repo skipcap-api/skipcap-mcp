@@ -227,7 +227,11 @@ func (s *server) solve(ctx context.Context, req *mcp.CallToolRequest) (*mcp.Call
 		prependStructuredNext(res, strings.TrimSpace(line))
 		return res, nil
 	}
-	info := taskInfo{captchaType: args.Type, challenge: args.PageData != ""}
+	info := taskInfo{
+		captchaType:     args.Type,
+		challenge:       args.PageData != "",
+		awsWafChallenge: args.Type == "aws_waf" && (args.Key != "" || args.IV != "" || args.Context != ""),
+	}
 	// The HTTP repeats of the submit stay inside the safe term of its key,
 	// measured on s.session.wall so injected clocks stay consistent; when
 	// remaining <= 0, apiTransport's term.ended cancels with errKeyExpired
@@ -263,7 +267,12 @@ func (s *server) solve(ctx context.Context, req *mcp.CallToolRequest) (*mcp.Call
 		}
 		// No answer: the task may exist. The key and the reservation stay, so
 		// the same call gets that task instead of a new one.
-		problem := fromSDK(err, errorContext{pause: pauses.get()})
+		problem := fromSDK(err, errorContext{
+			pause:           pauses.get(),
+			captchaType:     args.Type,
+			challenge:       info.challenge,
+			awsWafChallenge: info.awsWafChallenge,
+		})
 		counted := s.session.submitted(fp, outcome, "", info, problem)
 		switch {
 		case counted == submitRefused:
@@ -351,6 +360,17 @@ func buildTask(a solveArgs, image []byte) skipcap.Task {
 	case "turnstile":
 		return skipcap.TurnstileTask{SiteKey: a.SiteKey, PageURL: a.PageURL, Action: a.Action, Data: a.Data,
 			PageData: a.PageData, UserAgent: a.UserAgent, TaskProxy: proxy}
+	case "aws_waf":
+		return skipcap.AwsWafTask{
+			WebsiteURL:      a.PageURL,
+			TaskProxy:       proxy,
+			Key:             a.Key,
+			IV:              a.IV,
+			Context:         a.Context,
+			ChallengeScript: a.ChallengeScript,
+			CaptchaScript:   a.CaptchaScript,
+			UserAgent:       a.UserAgent,
+		}
 	case "grid":
 		return skipcap.GridTask{Image: image, Instructions: a.Instructions, Rows: a.Rows.n, Cols: a.Cols.n}
 	case "text":
@@ -383,7 +403,12 @@ func (s *server) wait(ctx, window context.Context, taskID, fp string, pauses *pa
 		case e.Kind == skipcap.KindTaskFailed:
 			charged := chargedOf(e.Billing)
 			s.session.finish(taskID, false, charged) // the counters keep the billing of this task
-			problem := fromSDK(err, errorContext{taskFailed: true, challenge: ours && info.challenge})
+			problem := fromSDK(err, errorContext{
+				taskFailed:      true,
+				captchaType:     info.captchaType,
+				challenge:       ours && info.challenge,
+				awsWafChallenge: ours && info.awsWafChallenge,
+			})
 			return sayError(s.session, fp, problem, taskID, charged)
 		case e.Kind == skipcap.KindDeadlineExceeded && e.Cause == nil:
 			return processingResult(taskID, info.captchaType)
@@ -393,7 +418,12 @@ func (s *server) wait(ctx, window context.Context, taskID, fp string, pauses *pa
 	}
 	// The window ended on an unreachable API or a limit, or the API refused:
 	// the task may still be solved, so its task_id goes with the error.
-	return errorResult(fromSDK(err, errorContext{pause: pauses.get(), challenge: ours && info.challenge}), clip(taskID, 64), nil)
+	return errorResult(fromSDK(err, errorContext{
+		pause:           pauses.get(),
+		captchaType:     info.captchaType,
+		challenge:       ours && info.challenge,
+		awsWafChallenge: ours && info.awsWafChallenge,
+	}), clip(taskID, 64), nil)
 }
 
 func chargedOf(b *skipcap.Billing) *bool {

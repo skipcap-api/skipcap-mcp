@@ -8,7 +8,7 @@ The body has no `type` field, or it is empty.
 
 ## What to do
 
-Add `type`: `image`, `text`, `grid`, `recaptcha_v2`, `recaptcha_v3` or `turnstile`, with the fields that type needs.
+Add `type`: `image`, `text`, `grid`, `recaptcha_v2`, `recaptcha_v3`, `turnstile` or `aws_waf`, with the fields that type needs.
 
 ## Can I retry?
 

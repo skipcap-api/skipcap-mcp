@@ -20,6 +20,8 @@ func nextAfterAnswer(captchaType string) string {
 		return "click the tiles listed in the answer; click:none means no tile matches. If clicked tiles show new pictures, take a new screenshot and call skipcap_solve with it. When the site has answered, call skipcap_report."
 	case "recaptcha_v2", "recaptcha_v3", "turnstile":
 		return "put the token into the page and submit the form. When the site has answered, call skipcap_report: good if it accepted the answer, bad if it rejected it."
+	case "aws_waf":
+		return "set the returned answer as the aws-waf-token cookie for the site and reload or resend your request through the same proxy and User-Agent. When the site has answered, call skipcap_report: good if it accepted the cookie, bad if it rejected it."
 	}
 	return "use the answer on the page at once. When the site has answered, call skipcap_report: good if it accepted the answer, bad if it rejected it."
 }

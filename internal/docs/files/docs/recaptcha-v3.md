@@ -89,7 +89,7 @@ If the site rejected the token, send `POST /api/report` with `result: bad` withi
 
 ## reCAPTCHA Enterprise score keys
 
-Send an Enterprise score key as `recaptcha_v3` with the same fields: the key after `enterprise.js?render=`, the page address and the action of `grecaptcha.enterprise.execute` (checkbox, grid and score keys are covered; policy-based keys are separate). No extra parameters are needed.
+Send an Enterprise score or policy-based key as `recaptcha_v3` with the same fields: the key after `enterprise.js?render=`, the page address and the action of `grecaptcha.enterprise.execute`. No extra parameters are needed.
 
 An Enterprise key with a checkbox is sent as `recaptcha_v2`, as in [reCAPTCHA in Python](https://skipcap.io/docs/recaptcha-python.md).
 
@@ -120,15 +120,15 @@ No, the score is not guaranteed. Send `options.action` exactly as the page passe
 
 ### Does it work with reCAPTCHA Enterprise?
 
-Yes, for checkbox, image grid and score keys (not policy-based keys). Send an Enterprise score key as `recaptcha_v3` with the action, and an Enterprise checkbox as `recaptcha_v2`. No extra parameters are needed.
+Yes, for checkbox, image grid, score and policy-based keys. Send an Enterprise score or policy-based key as `recaptcha_v3` with the action, and an Enterprise checkbox as `recaptcha_v2`. No extra parameters are needed.
 
 ### How do I get a v3 token in Python?
 
-Take the program from [reCAPTCHA in Python](https://skipcap.io/docs/recaptcha-python.md) and send a `recaptcha_v3` task with `options.action`; the rest stays the same. Every example on this page also has a Python tab.
+Take the program from [reCAPTCHA in Python](https://skipcap.io/docs/recaptcha-python.md) and call `client.recaptcha_v3(...)` with `action`; the rest stays the same. Every example on this page also has a Python tab.
 
 ## Related pages
 
-- [reCAPTCHA in Python](https://skipcap.io/docs/recaptcha-python.md): a complete program with `requests`.
+- [reCAPTCHA in Python](https://skipcap.io/docs/recaptcha-python.md): a complete program with the `skipcap` SDK.
 - [reCAPTCHA](https://skipcap.io/en/captcha-solver-api/recaptcha): the image grid and the v2 and v3 tokens on one page.
 - [POST /api/solve](https://skipcap.io/en/docs/api-reference/solve) and [GET /api/result](https://skipcap.io/en/docs/api-reference/getResult) in the API reference: every field and response.
 

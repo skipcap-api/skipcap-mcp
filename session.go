@@ -61,9 +61,10 @@ const safeRepeat = 23 * time.Hour
 func (s *session) wall() time.Time { return s.now().Round(0) }
 
 type taskInfo struct {
-	captchaType string
-	challenge   bool
-	fingerprint string
+	captchaType     string
+	challenge       bool
+	awsWafChallenge bool
+	fingerprint     string
 }
 
 func newSession(limit int) *session {

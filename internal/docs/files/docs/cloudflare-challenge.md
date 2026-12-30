@@ -105,12 +105,12 @@ window.__turnstileCallback(answer);
 
 ## Complete example in Playwright
 
-The program opens the address with a capture of `turnstile.render` that runs before the scripts of the page, builds the task from the captured `chlPageData`, `action` and `cData`, gets the token with `solve()` of [Turnstile in Python](https://skipcap.io/docs/turnstile-python.md) and calls the captured callback with it. Then it waits for the next page and prints its address and title.
+The standalone program opens the address with a capture of `turnstile.render` that runs before the scripts of the page, reads `chlPageData`, `action`, and `cData`, gets the token via `client.turnstile(...)` from the official `skipcap` SDK, and calls the captured callback with it. Then it waits with `page.wait_for_load_state("networkidle")` and prints the page address and title.
 
-Save the program as `challenge_playwright.py` next to `solve_turnstile.py`, replace the sample address with your page and run `python3 challenge_playwright.py`. The browser starts with a window (`headless=False`). Without a window the challenge page may not show the widget; then the program stops after 30 s without the parameters. If `metadata.user_agent` in the answer names another User-Agent, the program prints a warning.
+Save the program as `challenge_playwright.py`, export `SKIPCAP_API_KEY` (or pass your token to `SkipCap(...)`), replace the sample address with your page, and run `python3 challenge_playwright.py`. The browser starts with a window (`headless=False`). Without a window the challenge page may not show the widget; then the program stops after 30 s without the parameters. If `solution.user_agent` differs from the browser User-Agent, the program prints a warning.
 
 ```sh
-python3 -m pip install requests playwright
+python3 -m pip install skipcap playwright
 python3 -m playwright install chromium
 ```
 
@@ -119,9 +119,7 @@ python3 -m playwright install chromium
 
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from playwright.sync_api import sync_playwright
-
-# The program of the "Turnstile in Python" guide, saved next to this file.
-import solve_turnstile
+from skipcap import SkipCap
 
 # Runs before the scripts of the page: keeps the parameters of
 # turnstile.render and its callback, then lets the widget render as usual.
@@ -149,16 +147,14 @@ CAPTURE = """
 """
 
 
-def warn_user_agent(task, result):
+def warn_user_agent(sent, solution):
     """Say so when the answer names a User-Agent other than the one sent."""
-    sent = task.get("options", {}).get("user_agent")
-    user_agent = result.get("metadata", {}).get("user_agent")
-    if sent and user_agent and user_agent != sent:
-        print(f"Warning: apply the token with the User-Agent {user_agent}")
+    if sent and solution.user_agent and solution.user_agent != sent:
+        print(f"Warning: apply the token with the User-Agent {solution.user_agent}")
 
 
-def challenge_task(page):
-    """The turnstile task from the captured parameters of turnstile.render."""
+def capture_challenge(page):
+    """Read the captured parameters of turnstile.render for a turnstile task."""
     try:
         page.wait_for_function("window.__turnstileParams !== undefined", timeout=30_000)
     except PlaywrightTimeout:
@@ -166,35 +162,31 @@ def challenge_task(page):
     params = page.evaluate("window.__turnstileParams")
     if not params.get("page_data"):
         raise RuntimeError("the address does not answer with the challenge page")
-    options = {
-        "page_data": params["page_data"],
-        "user_agent": page.evaluate("navigator.userAgent"),
-    }
-    for key in ("action", "data"):
-        if params.get(key):
-            options[key] = params[key]
     return {
-        "type": "turnstile",
         "site_key": params["sitekey"],
         "page_url": page.url,
-        "options": options,
+        "page_data": params["page_data"],
+        "action": params.get("action") or None,
+        "data": params.get("data") or None,
+        "user_agent": page.evaluate("navigator.userAgent"),
     }
 
 
 if __name__ == "__main__":
-    with sync_playwright() as playwright:
+    # Reads SKIPCAP_API_KEY from the environment, or pass SkipCap("YOUR_API_TOKEN").
+    with SkipCap() as client, sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=False)
         try:
             page = browser.new_page()
             page.add_init_script(CAPTURE)
             page.goto("https://example.com/")
-            task = challenge_task(page)
-            result = solve_turnstile.solve(task)
-            warn_user_agent(task, result)
-            with page.expect_navigation():
-                page.evaluate(
-                    "token => window.__turnstileCallback(token)", result["answer"]
-                )
+            params = capture_challenge(page)
+            solution = client.turnstile(**params)
+            warn_user_agent(params["user_agent"], solution)
+            page.evaluate(
+                "token => window.__turnstileCallback(token)", solution.answer
+            )
+            page.wait_for_load_state("networkidle")
             print(page.url, page.title())
         finally:
             browser.close()
@@ -208,7 +200,7 @@ Every code has a page with what to do: [Troubleshooting](https://skipcap.io/docs
 - [`invalid_proxy`](https://skipcap.io/docs/errors/invalid_proxy.md): `options.proxy` is not a valid proxy object.
 - [`invalid_turnstile_params`](https://skipcap.io/docs/errors/invalid_turnstile_params.md): A field is too long or malformed, for example `options.action` or `options.data` has characters other than Latin letters, digits, `_` and `-`.
 - [`ERROR_TURNSTILE_CHALLENGE_PARAMS_REQUIRED`](https://skipcap.io/docs/errors/ERROR_TURNSTILE_CHALLENGE_PARAMS_REQUIRED.md): The address returns the challenge page, and the task had no `options.page_data`. Capture the widget parameters and send a new task.
-- [`proxy_unreachable`](https://skipcap.io/docs/errors/proxy_unreachable.md): Your proxy did not respond or refused the connection. Such a task is not charged to your balance: up to 5 such tasks per proxy (address and port) and up to 20 per account in the last 24 hours; beyond that it is charged as usual. The `billing` field of the answer shows whether the task was charged. Check the proxy, then send a new task.
+- [`proxy_unreachable`](https://skipcap.io/docs/errors/proxy_unreachable.md): Your proxy did not respond or refused the connection. Such a task is free while the free-failure allowance holds; beyond that it is charged as usual. The `billing` field of the answer shows whether the task was charged. Check the proxy, then send a new task.
 - [`ERROR_CAPTCHA_UNSOLVABLE`](https://skipcap.io/docs/errors/ERROR_CAPTCHA_UNSOLVABLE.md): The task was not solved. Capture the widget parameters again, check the address, then send a new task.
 - [`missing_auth`](https://skipcap.io/docs/errors/missing_auth.md): The request has no `Authorization` header. Send `Authorization: Bearer YOUR_API_TOKEN` with your token from the dashboard.
 - [`invalid_api_key`](https://skipcap.io/docs/errors/invalid_api_key.md): The API token is not accepted. Copy it from the dashboard again or create a new one.
@@ -219,7 +211,7 @@ Every code has a page with what to do: [Troubleshooting](https://skipcap.io/docs
 ## Related pages
 
 - [Cloudflare Turnstile](https://skipcap.io/en/captcha-solver-api/turnstile): the widget and the challenge page side by side.
-- [Turnstile in Python](https://skipcap.io/docs/turnstile-python.md): a complete program with `requests`.
+- [Turnstile in Python](https://skipcap.io/docs/turnstile-python.md): a complete program with the `skipcap` SDK.
 - [POST /api/solve](https://skipcap.io/en/docs/api-reference/solve) and [GET /api/result](https://skipcap.io/en/docs/api-reference/getResult) in the API reference: every field and response.
 
 Before you build, check the [Supported CAPTCHA types](https://skipcap.io/en/capabilities) page: an endpoint being documented does not mean the feature is available.

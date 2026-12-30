@@ -125,6 +125,14 @@ var typeEntries = map[string]typeEntry{
 		values:   "site_key: data-sitekey or sitekey=; action: data-action; data: cData; page_data: chlPageData",
 		answer:   "a token, valid 5 minutes; send it with user_agent if the result has one",
 	},
+	"aws_waf": {
+		name:     "AWS WAF silent JS challenge and interactive CAPTCHA",
+		required: "page_url, proxy",
+		optional: "user_agent, key, iv, context, challenge_script, captcha_script",
+		marks:    "HTTP 202 with x-amzn-waf-action: challenge (challenge.js), HTTP 405 with x-amzn-waf-action: captcha (captcha.js), or window.gokuProps",
+		values:   "page_url: full protected page address; proxy: your proxy object (required); user_agent: your browser User-Agent; optional key, iv and context from window.gokuProps only when opening page_url directly does not show the check",
+		answer:   "an aws-waf-token cookie value; send it through the same proxy and with user_agent if the result has one",
+	},
 	"image": {
 		name:     "distorted text in a picture",
 		required: "one of image_path, image_url, image_base64",

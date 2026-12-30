@@ -4,7 +4,7 @@ This task type is not accepted now
 
 ## What it means
 
-Rare: tasks of this type are not accepted now. A type that is turned off usually gets `solver_not_configured`, `recaptcha_not_configured` or `turnstile_not_configured` instead.
+Rare: tasks of this type are not accepted now. A type that is turned off usually gets `solver_not_configured`, `recaptcha_not_configured`, `turnstile_not_configured` or `aws_waf_not_configured` instead.
 
 ## What to do
 

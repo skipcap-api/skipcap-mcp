@@ -62,6 +62,7 @@ When an accepted task is not solved, the JSON API answers HTTP 200 with `status:
 - [`unsupported_recaptcha_option`](https://skipcap.io/docs/errors/unsupported_recaptcha_option.md): This reCAPTCHA task option is not accepted
 - [`missing_turnstile_params`](https://skipcap.io/docs/errors/missing_turnstile_params.md): Turnstile fields are missing
 - [`invalid_turnstile_params`](https://skipcap.io/docs/errors/invalid_turnstile_params.md): Turnstile fields are invalid
+- [`invalid_params`](https://skipcap.io/docs/errors/invalid_params.md): Required fields are missing or invalid
 - [`forbidden_turnstile_destination`](https://skipcap.io/docs/errors/forbidden_turnstile_destination.md): The page address is not public
 - [`invalid_proxy`](https://skipcap.io/docs/errors/invalid_proxy.md): The proxy is invalid
 - [`missing_task_id`](https://skipcap.io/docs/errors/missing_task_id.md): task_id is missing
@@ -101,6 +102,7 @@ When an accepted task is not solved, the JSON API answers HTTP 200 with `status:
 - [`solver_not_configured`](https://skipcap.io/docs/errors/solver_not_configured.md): This task type is not available now
 - [`recaptcha_not_configured`](https://skipcap.io/docs/errors/recaptcha_not_configured.md): reCAPTCHA solving is not available now
 - [`turnstile_not_configured`](https://skipcap.io/docs/errors/turnstile_not_configured.md): Turnstile solving is not available now
+- [`aws_waf_not_configured`](https://skipcap.io/docs/errors/aws_waf_not_configured.md): AWS WAF solving is not available now
 - [`ERROR_NO_SLOT_AVAILABLE`](https://skipcap.io/docs/errors/ERROR_NO_SLOT_AVAILABLE.md): The task was not completed this time
 - [`ERROR_INTERNAL_ERROR`](https://skipcap.io/docs/errors/ERROR_INTERNAL_ERROR.md): Server error
 

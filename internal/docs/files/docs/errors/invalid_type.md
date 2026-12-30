@@ -8,7 +8,7 @@ The `type` value is not a task type of the API. The value is case-sensitive.
 
 ## What to do
 
-Use `image`, `text`, `grid`, `recaptcha_v2`, `recaptcha_v3` or `turnstile` in lowercase, with the fields that type needs (see the API reference). What is available now is on the [Supported CAPTCHA types](https://skipcap.io/en/capabilities) page.
+Use `image`, `text`, `grid`, `recaptcha_v2`, `recaptcha_v3`, `turnstile` or `aws_waf` in lowercase, with the fields that type needs (see the API reference). What is available now is on the [Supported CAPTCHA types](https://skipcap.io/en/capabilities) page.
 
 ## Can I retry?
 

@@ -44,8 +44,12 @@ const (
 	nextQuota   = "stop sending tasks; a pause does not help. Tell the user the account limit is used up and to write to support@skipcap.io."
 	nextBalance = "stop sending tasks; a pause does not help. Tell the user to top up the balance in the SkipCap dashboard at " + dashboardURL + "."
 	nextProxy   = "check that your proxy works and accepts the login and password, pass another proxy or leave proxy out, then call skipcap_solve again."
+	// AWS WAF tasks require a working proxy and cannot omit it.
+	nextAwsWafProxy = "check that your proxy works and accepts the login and password, or pass another working proxy, then call skipcap_solve again."
 	// The parameters of the full-page check are valid for one page load only.
 	nextChallenge = "reload the page, read chlPageData, cData and action from it again and call skipcap_solve with the new values; the old values cannot be used again."
+	// AWS WAF key/iv/context parameters expire quickly and belong to one page load.
+	nextAwsWafChallenge = "reload the page, read fresh key, iv and context values from it (or omit all three and pass only page_url, proxy and user_agent) and call skipcap_solve again; the old values expire quickly and cannot be used again."
 )
 
 type codeText struct {
@@ -63,8 +67,8 @@ var apiCodes = map[string]codeText{
 	"insufficient_scope":  {actionStop, "the API key does not have the access this request needs.", "stop. Only the user can fix this: ask them to create a key with the needed access in the SkipCap dashboard, put it in SKIPCAP_API_KEY in the skipcap server settings and restart the client. No tool can set the key."},
 
 	"invalid_json":                    {actionFix, "the request could not be read.", "check the arguments against the tool description and call the tool again."},
-	"missing_type":                    {actionFix, "the type is missing.", "pass type: recaptcha_v2, recaptcha_v3, turnstile, image, grid or text, then call skipcap_solve again."},
-	"invalid_type":                    {actionFix, "the type is unknown.", "pass type: recaptcha_v2, recaptcha_v3, turnstile, image, grid or text, then call skipcap_solve again."},
+	"missing_type":                    {actionFix, "the type is missing.", "pass type: recaptcha_v2, recaptcha_v3, turnstile, aws_waf, image, grid or text, then call skipcap_solve again."},
+	"invalid_type":                    {actionFix, "the type is unknown.", "pass type: recaptcha_v2, recaptcha_v3, turnstile, aws_waf, image, grid or text, then call skipcap_solve again."},
 	"unsupported_type":                {actionStop, "tasks of this type are not accepted now.", nextType},
 	"empty_image":                     {actionFix, "the picture is empty.", "pass the whole picture in image_path, image_url or image_base64, then call skipcap_solve again."},
 	"empty_text":                      {actionFix, "the question (text) or, for grid, what to select (instructions) is empty.", "pass the question in text, or for grid what to select in instructions, then call skipcap_solve again."},
@@ -73,10 +77,11 @@ var apiCodes = map[string]codeText{
 	"missing_recaptcha_params":        {actionFix, "site_key or page_url is empty.", "pass the data-sitekey value from the page in site_key and the full page address in page_url, then call skipcap_solve again."},
 	"invalid_recaptcha_action":        {actionFix, "the action is missing or invalid.", "pass the action from grecaptcha.execute as it is (Latin letters, digits, underscores and slashes), then call skipcap_solve again."},
 	"invalid_recaptcha_params":        {actionFix, "site_key has an invalid format.", "copy the data-sitekey value from the page exactly, without spaces, quotes or extra characters, then call skipcap_solve again."},
-	"invalid_page_url":                {actionFix, "page_url is not a full public address starting with http:// or https://.", "pass the full public address of the page with the widget, then call skipcap_solve again. Pages on localhost, internal domains or private IP addresses cannot be solved."},
+	"invalid_page_url":                {actionFix, "page_url (or challenge_script / captcha_script for aws_waf) is not a full public address starting with http:// or https://.", "pass full public http:// or https:// addresses for page_url (and any script URLs), then call skipcap_solve again. Pages on localhost, internal domains or private IP addresses cannot be solved."},
 	"unsupported_recaptcha_option":    {actionFix, "a reCAPTCHA task does not take user_agent, and recaptcha_v3 does not take proxy.", "remove user_agent, and proxy for recaptcha_v3, then call skipcap_solve again."},
 	"missing_turnstile_params":        {actionFix, "site_key or page_url is empty.", "pass the data-sitekey value of the widget in site_key and the full address of the page in page_url, then call skipcap_solve again."},
 	"invalid_turnstile_params":        {actionFix, "a Turnstile value is too long or malformed: page_url is not a full http(s) address, or action or data has characters other than Latin letters, digits, _ and -.", "copy the values from the page as they are, pass the full page address with https:// and without the part after #, then call skipcap_solve again."},
+	"invalid_params":                  {actionFix, "a required field is missing or invalid, or paired fields such as key, iv and context were only partially provided.", "check the required fields for this type, pass key, iv and context either all together or omit all three, then call skipcap_solve again."},
 	"forbidden_turnstile_destination": {actionFix, "the host in page_url is a local or private address, or the domain does not exist.", "pass the public address of the page with the widget. If the domain is public, wait 15 s and call skipcap_solve again."},
 	"invalid_proxy":                   {actionFix, "proxy is not a valid proxy, or its host is not a public address.", "pass proxy as an object: type (http, https, socks4 or socks5), host, port from 1 to 65535, and login and password together or neither; then call skipcap_solve again."},
 	"missing_task_id":                 {actionFix, "task_id is missing.", "pass the task_id from skipcap_solve."},
@@ -110,15 +115,18 @@ var apiCodes = map[string]codeText{
 	"solver_not_configured":    {actionStop, "tasks of this type are not available now.", nextType},
 	"recaptcha_not_configured": {actionStop, "reCAPTCHA tasks are not available now.", nextType},
 	"turnstile_not_configured": {actionStop, "Turnstile tasks are not available now.", nextType},
+	"aws_waf_not_configured":   {actionStop, "AWS WAF tasks are not available now.", nextType},
 	"ERROR_NO_SLOT_AVAILABLE":  {actionWait, "the task could not be completed at this moment.", ""},
 	"ERROR_INTERNAL_ERROR":     {actionSameOnce, "the task failed because of a server error.", ""},
 }
 
 // errorContext is where an API code came from.
 type errorContext struct {
-	pause      int  // Retry-After of the answer in seconds, 0 when there was none
-	taskFailed bool // the task ended without an answer; asking for it again does not help
-	challenge  bool // that task was a full-page check: its values are valid once
+	pause           int    // Retry-After of the answer in seconds, 0 when there was none
+	captchaType     string // task type when known
+	taskFailed      bool   // the task ended without an answer; asking for it again does not help
+	challenge       bool   // Turnstile full-page check: its values are valid once
+	awsWafChallenge bool   // AWS WAF task with key/iv/context: its values expire quickly and are single-use
 }
 
 // apiError turns a code of the API into the error of a tool. A code outside
@@ -136,6 +144,9 @@ func apiError(code string, ctx errorContext) *toolError {
 		}
 	}
 	next, action := text.next, text.action
+	if (code == "ERROR_BAD_PROXY" || code == "proxy_unreachable") && ctx.captchaType == "aws_waf" {
+		next = nextAwsWafProxy
+	}
 	switch action {
 	case actionSameOnce:
 		if next == "" {
@@ -152,15 +163,19 @@ func apiError(code string, ctx errorContext) *toolError {
 			next = fmt.Sprintf("wait %d s, then call the same tool again with the same arguments. If you cannot wait, stop and tell the user to try again in %d s.", pause, pause)
 		}
 	}
-	if ctx.challenge && ctx.taskFailed && action != actionStop {
-		// A full-page check task never goes again with the same values.
+	if (ctx.challenge || ctx.awsWafChallenge) && ctx.taskFailed && action != actionStop {
+		reloadNext := nextChallenge
+		if ctx.awsWafChallenge {
+			reloadNext = nextAwsWafChallenge
+		}
+		// Single-use challenge parameters never go again with the same values.
 		if action == actionFix {
 			base := strings.TrimSuffix(next, " then call skipcap_solve again.")
 			base = strings.TrimSuffix(base, " and call skipcap_solve again.")
 			base = strings.TrimRight(base, ",;. ")
-			next = base + "; then " + nextChallenge
+			next = base + "; then " + reloadNext
 		} else {
-			next = nextChallenge
+			next = reloadNext
 		}
 		action = actionFix
 	}

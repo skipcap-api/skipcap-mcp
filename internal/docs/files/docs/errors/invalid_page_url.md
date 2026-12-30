@@ -4,11 +4,11 @@ The page address is not valid
 
 ## What it means
 
-A reCAPTCHA task came with a `page_url` that is not a full address starting with `http://` or `https://`, or whose host is not public.
+A reCAPTCHA or AWS WAF task came with a URL field (`page_url` for reCAPTCHA, or `website_url`, `page_url`, `challenge_script` or `captcha_script` for AWS WAF) that is not a full address starting with `http://` or `https://`, or whose host is not public.
 
 ## What to do
 
-Pass the full public address of the page with the widget. Pages on `localhost`, internal domains or private IP addresses cannot be solved.
+Pass a full public `http://` or `https://` address for the page (and for any optional AWS WAF script URL). Addresses on `localhost`, internal domains or private IP addresses are rejected.
 
 ## Can I retry?
 

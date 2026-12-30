@@ -4,7 +4,7 @@ The proxy did not work
 
 ## What it means
 
-Comes in `error.message` of a task that ended with `failed`, together with `error.code` set to `proxy_unreachable`: the proxy in `options.proxy` did not respond or refused the connection. Such a task is not charged to your balance: up to 5 such tasks per proxy (address and port) and up to 20 per account in the last 24 hours; beyond that it is charged as usual. The `billing` field of the answer shows whether the task was charged. A wrong proxy format or an address that is not public is refused when the task is sent, with [invalid_proxy](https://skipcap.io/docs/errors/invalid_proxy.md).
+Comes in `error.message` of a task that ended with `failed`, together with `error.code` set to `proxy_unreachable`: the proxy in `options.proxy` did not respond or refused the connection. Such a task is free while the free-failure allowance holds; beyond that it is charged as usual. The `billing` field of the answer shows whether the task was charged. A wrong proxy format or an address that is not public is refused when the task is sent, with [invalid_proxy](https://skipcap.io/docs/errors/invalid_proxy.md).
 
 The JSON API can also return this code in `error.message` of a [task that ended with an error](https://skipcap.io/docs/troubleshooting.md).
 

@@ -2,8 +2,8 @@
   "manifest_version": "0.3",
   "name": "skipcap-mcp",
   "display_name": "SkipCap",
-  "version": "0.1.3",
-  "description": "Solve reCAPTCHA, Cloudflare Turnstile, image, grid, and text CAPTCHAs via SkipCap.",
+  "version": "0.2.0",
+  "description": "Solve reCAPTCHA, Cloudflare Turnstile, AWS WAF, image, grid, and text CAPTCHAs via SkipCap.",
   "author": {
     "name": "SkipCap",
     "email": "support@skipcap.io",
