@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.1
+
+Release pipeline, provenance, and manifest alignment.
+
+- Publish npm packages via GitHub Actions OIDC Trusted Publishing with npm
+  provenance attestations.
+- Keep package and MCP Registry descriptions within the 100-character schema
+  limit across `package.json`, `mcpb/manifest.json`, and `server.json`.
+
 ## 0.3.0
 
 hCaptcha support and refreshed embedded documentation.

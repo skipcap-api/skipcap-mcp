@@ -2,17 +2,17 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.skipcap/skipcap",
   "title": "SkipCap",
-  "description": "Solve reCAPTCHA, Cloudflare Turnstile, AWS WAF, hCaptcha, image, grid, and text CAPTCHAs via SkipCap.",
+  "description": "Solve reCAPTCHA, Turnstile, AWS WAF, hCaptcha, image, grid, and text CAPTCHAs via SkipCap.",
   "repository": {
     "url": "https://github.com/skipcap-api/skipcap-mcp",
     "source": "github"
   },
-  "version": "0.3.0",
+  "version": "0.3.1",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "skipcap-mcp",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
@@ -28,8 +28,8 @@
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/skipcap-api/skipcap-mcp/releases/download/v0.3.0/skipcap-mcp.mcpb",
-      "version": "0.3.0",
+      "identifier": "https://github.com/skipcap-api/skipcap-mcp/releases/download/v0.3.1/skipcap-mcp.mcpb",
+      "version": "0.3.1",
       "fileSha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "transport": {
         "type": "stdio"
