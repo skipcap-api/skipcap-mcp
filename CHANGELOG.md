@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0
+
+hCaptcha support and refreshed embedded documentation.
+
+- Add `hcaptcha` task type to `skipcap_solve` and `skipcap_list_types` for
+  checkbox, invisible, and Enterprise (`rqdata`) widgets, requiring `site_key`
+  (UUID) and `page_url` with optional `proxy`, `is_invisible`, `rqdata`,
+  `domain`, `user_agent`, and `fallback_to_actual_ua`.
+- Return optional `resp_key` for Enterprise hCaptcha solutions.
+- Add `hcaptcha_not_configured` error guidance and refresh embedded SkipCap
+  documentation resources with the hCaptcha guide.
+
 ## 0.2.0
 
 AWS WAF support and refreshed embedded documentation.

@@ -79,7 +79,7 @@ Once you have used the answer on your site, send `POST /api/report` with the `ta
 
 ## Official SDKs
 
-Use an official client instead of writing the waiting and retry loop yourself. Every SDK covers image, text, grid, reCAPTCHA v2/v3 (including Enterprise), Cloudflare Turnstile (widget and challenge page), and AWS WAF tokens, returns typed results and errors, and reads `SKIPCAP_API_KEY` from the environment.
+Use an official client instead of writing the waiting and retry loop yourself. Every SDK covers image, text, grid, reCAPTCHA v2/v3 (including Enterprise), Cloudflare Turnstile (widget and challenge page), AWS WAF tokens, and hCaptcha, returns typed results and errors, and reads `SKIPCAP_API_KEY` from the environment.
 
 ### Python (Python 3.11+)
 
@@ -118,12 +118,12 @@ composer require skipcap/skipcap
 [GitHub](https://github.com/skipcap-api/skipcap-rust)
 
 ```toml
-skipcap = { git = "https://github.com/skipcap-api/skipcap-rust", tag = "v0.2.0" }
+skipcap = { git = "https://github.com/skipcap-api/skipcap-rust", tag = "v0.3.0" }
 ```
 
 PHP uses any PSR-18 HTTP client (for example `guzzlehttp/guzzle`): set a 5 s connect timeout, a 65–75 s total timeout, and turn redirects off.
 
-Add the Rust line under `[dependencies]` in `Cargo.toml` to install the `v0.2.0` tag directly from Git.
+Add the Rust line under `[dependencies]` in `Cargo.toml` to install the `v0.3.0` tag directly from Git.
 
 ## Guides
 
@@ -134,6 +134,7 @@ Add the Rust line under `[dependencies]` in `Cargo.toml` to install the `v0.2.0`
 - [CAPTCHA in Selenium](https://skipcap.io/docs/captcha-selenium.md) and [CAPTCHA in Playwright](https://skipcap.io/docs/captcha-playwright.md): the token in a page open in your browser.
 - [Cloudflare challenge page](https://skipcap.io/docs/cloudflare-challenge.md): the “Just a moment…” page and its `page_data`.
 - [AWS WAF guide](https://skipcap.io/docs/aws-waf.md): obtain an `aws-waf-token` cookie with your proxy and matching `User-Agent`.
+- [hCaptcha guide](https://skipcap.io/docs/hcaptcha.md): solve checkbox, invisible, and Enterprise hCaptcha with optional proxy and `rqdata`.
 
 Before you build, check the [Supported CAPTCHA types](https://skipcap.io/en/capabilities) page: an endpoint being documented does not mean the feature is available.
 

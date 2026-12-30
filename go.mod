@@ -4,7 +4,7 @@ go 1.26
 
 require (
 	github.com/modelcontextprotocol/go-sdk v1.8.0
-	github.com/skipcap-api/skipcap-go v0.2.0
+	github.com/skipcap-api/skipcap-go v0.3.0
 )
 
 require (

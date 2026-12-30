@@ -18,7 +18,7 @@ func nextAfterAnswer(captchaType string) string {
 		return "type the answer into the CAPTCHA field and submit. When the site has answered, call skipcap_report: good if it accepted the answer, bad if it rejected it."
 	case "grid":
 		return "click the tiles listed in the answer; click:none means no tile matches. If clicked tiles show new pictures, take a new screenshot and call skipcap_solve with it. When the site has answered, call skipcap_report."
-	case "recaptcha_v2", "recaptcha_v3", "turnstile":
+	case "recaptcha_v2", "recaptcha_v3", "turnstile", "hcaptcha":
 		return "put the token into the page and submit the form. When the site has answered, call skipcap_report: good if it accepted the answer, bad if it rejected it."
 	case "aws_waf":
 		return "set the returned answer as the aws-waf-token cookie for the site and reload or resend your request through the same proxy and User-Agent. When the site has answered, call skipcap_report: good if it accepted the cookie, bad if it rejected it."
@@ -34,6 +34,7 @@ func completedResult(sol *skipcap.Solution, captchaType string, charged *bool) *
 		Type:        captchaType,
 		Answer:      sol.Answer,
 		UserAgent:   sol.UserAgent,
+		RespKey:     sol.RespKey,
 		SolveTimeMs: sol.SolveTime.Milliseconds(),
 		Charged:     charged,
 		Next:        next,
@@ -45,6 +46,9 @@ func completedResult(sol *skipcap.Solution, captchaType string, charged *bool) *
 	}
 	if sol.UserAgent != "" {
 		fmt.Fprintf(&b, "\nuser_agent: %s (submit the token with this User-Agent)", sol.UserAgent)
+	}
+	if sol.RespKey != "" {
+		fmt.Fprintf(&b, "\nresp_key: %s", sol.RespKey)
 	}
 	b.WriteString("\nNext: " + next)
 	return result(b.String(), encodeOutput(json.Marshal(out)), false)

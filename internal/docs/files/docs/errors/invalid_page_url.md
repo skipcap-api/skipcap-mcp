@@ -4,7 +4,7 @@ The page address is not valid
 
 ## What it means
 
-A reCAPTCHA or AWS WAF task came with a URL field (`page_url` for reCAPTCHA, or `website_url`, `page_url`, `challenge_script` or `captcha_script` for AWS WAF) that is not a full address starting with `http://` or `https://`, or whose host is not public.
+A reCAPTCHA, AWS WAF or hCaptcha task came with a URL field (`page_url` for reCAPTCHA, `website_url` or `page_url` for AWS WAF and hCaptcha, or `challenge_script` / `captcha_script` for AWS WAF) that is not a full address starting with `http://` or `https://`, or whose host is not public.
 
 ## What to do
 

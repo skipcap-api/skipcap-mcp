@@ -16,6 +16,7 @@ Every type SkipCap solves, with its status. The same list as JSON: https://skipc
 - Text CAPTCHA (`text_captcha`): Available. Task type `text`.
 - Image CAPTCHA (`normal_image`): Available. Task type `image`.
 - AWS WAF token (`aws_waf`): Available. Task type `aws_waf`.
+- hCaptcha token (`hcaptcha`): Available. Task type `hcaptcha`.
 - Akamai Bot Manager (`akamai`): On request.
 
 Some types are available on request. To get access, email support@skipcap.io with your account email, the type you need, the sites and the approximate volume.
@@ -27,6 +28,7 @@ Some types are available on request. To get access, email support@skipcap.io wit
 - [Text CAPTCHA](https://skipcap.io/en/captcha-solver-api/text-captcha) (Available): Send a text CAPTCHA question to the API as plain text and get the answer in the same response. Questions in other languages work too.
 - [Image CAPTCHA](https://skipcap.io/en/captcha-solver-api/image-captcha) (Available): Send a CAPTCHA image in base64 and get its text back. Image-to-text CAPTCHA API for distorted characters; with calc, math CAPTCHAs return the result.
 - [AWS WAF](https://skipcap.io/en/captcha-solver-api/aws-waf) (Available): Get an aws-waf-token cookie for AWS WAF JavaScript challenges and CAPTCHA pages over REST using your proxy and matching User-Agent.
+- [hCaptcha](https://skipcap.io/en/captcha-solver-api/hcaptcha) (Available): Solve hCaptcha checkbox, invisible, and Enterprise challenges over REST. Proxyless by default with optional proxy support and matching User-Agent.
 - [Akamai Bot Manager](https://skipcap.io/en/captcha-solver-api/akamai) (On request): How to tell that a site runs Akamai Bot Manager by the _abck cookie and “Access Denied” pages, which checks SkipCap covers and how to get access.
 
 ## Get started
@@ -84,7 +86,7 @@ Once you have used the answer on your site, send `POST /api/report` with the `ta
 - **TypeScript / Node.js** (Node.js 22.12+ (ESM)) — [GitHub](https://github.com/skipcap-api/skipcap-typescript) · [npm](https://www.npmjs.com/package/skipcap): `npm install skipcap`
 - **Go** (Go 1.26+) — [GitHub](https://github.com/skipcap-api/skipcap-go) · [pkg.go.dev](https://pkg.go.dev/github.com/skipcap-api/skipcap-go): `go get github.com/skipcap-api/skipcap-go`
 - **PHP** (PHP 8.3+ (PSR-18)) — [GitHub](https://github.com/skipcap-api/skipcap-php) · [Packagist](https://packagist.org/packages/skipcap/skipcap): `composer require skipcap/skipcap`
-- **Rust** (Rust 1.85+ (tokio + reqwest)) — [GitHub](https://github.com/skipcap-api/skipcap-rust): `skipcap = { git = "https://github.com/skipcap-api/skipcap-rust", tag = "v0.2.0" }`
+- **Rust** (Rust 1.85+ (tokio + reqwest)) — [GitHub](https://github.com/skipcap-api/skipcap-rust): `skipcap = { git = "https://github.com/skipcap-api/skipcap-rust", tag = "v0.3.0" }`
 
 ## Documentation
 
@@ -97,7 +99,8 @@ Once you have used the answer on your site, send `POST /api/report` with the `ta
 - [reCAPTCHA v3](https://skipcap.io/docs/recaptcha-v3.md): Get reCAPTCHA v3 and Enterprise score tokens through an API: find the site key and the action, send the task, wait for the token. cURL, Python, JS, Go and Rust.
 - [Cloudflare challenge page](https://skipcap.io/docs/cloudflare-challenge.md): Solve the Cloudflare “Just a moment…” page through an API: capture turnstile.render in your browser, send a turnstile task with page_data, return the token.
 - [AWS WAF guide](https://skipcap.io/docs/aws-waf.md): How to detect AWS WAF HTTP 202 challenges and HTTP 405 CAPTCHAs, obtain aws-waf-token via your proxy, and apply the cookie with matching User-Agent.
-- [MCP server](https://skipcap.io/docs/mcp.md): Connect the SkipCap MCP server to Claude Code, Codex, Cursor, Claude Desktop, or VS Code to solve reCAPTCHA, Turnstile, AWS WAF, and image CAPTCHAs.
+- [hCaptcha guide](https://skipcap.io/docs/hcaptcha.md): How to detect hCaptcha checkbox, invisible, and Enterprise widgets, request a token via REST with optional proxy and rqdata, and apply it in Playwright.
+- [MCP server](https://skipcap.io/docs/mcp.md): Connect the SkipCap MCP server to Claude Code, Codex, Cursor, Claude Desktop, or VS Code for reCAPTCHA, Turnstile, AWS WAF, hCaptcha, and image CAPTCHAs.
 - [Troubleshooting](https://skipcap.io/docs/troubleshooting.md): API error codes: what they mean and what to do
 - [OpenAPI](https://skipcap.io/openapi/public-v1.yaml): every operation, field and response of the API
 - [Capabilities](https://skipcap.io/agent-docs/capabilities.json): every type and its status as JSON
@@ -105,10 +108,14 @@ Once you have used the answer on your site, send `POST /api/report` with the `ta
 
 ## Engineering guides
 
-- [AWS WAF token API: silent HTTP 202 vs. CAPTCHA HTTP 405](https://skipcap.io/en/blog/aws-waf-token-api-guide): obtaining and replaying aws-waf-token with a matching proxy IP and User-Agent in Python and Playwright
-- [CAPTCHA for AI agents with MCP](https://skipcap.io/en/blog/solve-captcha-in-ai-agents-with-mcp): connecting Claude Code, Cursor, and Codex to SkipCap via MCP with spend caps
-- [Cloudflare Turnstile vs. Challenge Page in Playwright](https://skipcap.io/en/blog/cloudflare-turnstile-vs-challenge-page-playwright): capturing turnstile.render parameters and avoiding stalled checks
-- [How to tell reCAPTCHA v2, v3 and Enterprise apart](https://skipcap.io/en/blog/recaptcha-v2-v3-enterprise-detection-guide): identifying widget types, sitekeys, and action values in the DOM
+- [hCaptcha token API: checkbox, invisible, and Enterprise rqdata](https://skipcap.io/blog/hcaptcha-token-api-guide.md): Proxyless vs. your own proxy, UUID site_key, resp_key, and User-Agent matching in Python and Playwright
+- [AWS WAF token API: silent HTTP 202 vs. CAPTCHA HTTP 405](https://skipcap.io/blog/aws-waf-token-api-guide.md): obtaining and replaying aws-waf-token with a matching proxy IP and User-Agent in Python and Playwright
+- [CAPTCHA API design: blocking vs long polling](https://skipcap.io/blog/polling-vs-blocking-solve-api-design.md): avoiding duplicate tasks on timeouts and HTTP 504 with wait=60 and Idempotency-Key
+- [CAPTCHA token expiration: why solved tokens fail](https://skipcap.io/blog/fresh-tokens-vs-stale-tokens-web-automation.md): shrinking token age, matching proxy IP and User-Agent, and classifying CAPTCHA rejections
+- [Chrome extension for QA: reCAPTCHA and Turnstile](https://skipcap.io/blog/chrome-extension-for-automated-testing.md): per-domain QA setup on staging with auto-solve delays, v3 toggles, and rolling 10-minute task limits
+- [CAPTCHA for AI agents with MCP](https://skipcap.io/blog/solve-captcha-in-ai-agents-with-mcp.md): connecting Claude Code, Cursor, and Codex to SkipCap via MCP with spend caps
+- [Cloudflare Turnstile vs. Challenge Page in Playwright](https://skipcap.io/blog/cloudflare-turnstile-vs-challenge-page-playwright.md): capturing turnstile.render parameters and avoiding stalled checks
+- [How to tell reCAPTCHA v2, v3 and Enterprise apart](https://skipcap.io/blog/recaptcha-v2-v3-enterprise-detection-guide.md): identifying widget types, sitekeys, and action values in the DOM
 
 ## Acceptable use
 

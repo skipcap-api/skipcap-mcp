@@ -61,53 +61,62 @@ type solveArgs struct {
 	Key             string          `json:"key"`
 	IV              string          `json:"iv"`
 	Context         string          `json:"context"`
-	ChallengeScript string          `json:"challenge_script"`
-	CaptchaScript   string          `json:"captcha_script"`
-	UserAgent       string          `json:"user_agent"`
-	Proxy           json.RawMessage `json:"proxy"`
-	ImagePath       string          `json:"image_path"`
-	ImageURL        string          `json:"image_url"`
-	ImageBase64     string          `json:"image_base64"`
-	Instructions    string          `json:"instructions"`
-	Rows            flexInt         `json:"rows"`
-	Cols            flexInt         `json:"cols"`
-	Text            string          `json:"text"`
-	CaseSensitive   bool            `json:"case_sensitive"`
-	NewTaskOK       bool            `json:"new_task_ok"`
+	ChallengeScript    string          `json:"challenge_script"`
+	CaptchaScript      string          `json:"captcha_script"`
+	IsInvisible        bool            `json:"is_invisible"`
+	RqData             string          `json:"rqdata"`
+	Domain             string          `json:"domain"`
+	FallbackToActualUA *bool           `json:"fallback_to_actual_ua"`
+	UserAgent          string          `json:"user_agent"`
+	Proxy              json.RawMessage `json:"proxy"`
+	ImagePath          string          `json:"image_path"`
+	ImageURL           string          `json:"image_url"`
+	ImageBase64        string          `json:"image_base64"`
+	Instructions       string          `json:"instructions"`
+	Rows               flexInt         `json:"rows"`
+	Cols               flexInt         `json:"cols"`
+	Text               string          `json:"text"`
+	CaseSensitive      bool            `json:"case_sensitive"`
+	NewTaskOK          bool            `json:"new_task_ok"`
 }
 
 var solveFields = []string{
 	"type", "site_key", "page_url", "action", "data", "page_data",
 	"key", "iv", "context", "challenge_script", "captcha_script",
+	"is_invisible", "rqdata", "domain", "fallback_to_actual_ua",
 	"user_agent", "proxy",
 	"image_path", "image_url", "image_base64", "instructions", "rows", "cols", "text", "case_sensitive",
 	"new_task_ok",
 }
 
-var captchaTypes = []string{"recaptcha_v2", "recaptcha_v3", "turnstile", "aws_waf", "image", "grid", "text"}
+var captchaTypes = []string{"recaptcha_v2", "recaptcha_v3", "turnstile", "aws_waf", "hcaptcha", "image", "grid", "text"}
 
 // fieldTypes maps each optional field to the CAPTCHA types that accept it.
 var fieldTypes = map[string][]string{
-	"site_key":         {"recaptcha_v2", "recaptcha_v3", "turnstile"},
-	"page_url":         {"recaptcha_v2", "recaptcha_v3", "turnstile", "aws_waf"},
-	"action":           {"recaptcha_v3", "turnstile"},
-	"data":             {"turnstile"},
-	"page_data":        {"turnstile"},
-	"key":              {"aws_waf"},
-	"iv":               {"aws_waf"},
-	"context":          {"aws_waf"},
-	"challenge_script": {"aws_waf"},
-	"captcha_script":   {"aws_waf"},
-	"user_agent":       {"turnstile", "aws_waf"},
-	"proxy":            {"recaptcha_v2", "turnstile", "aws_waf"},
-	"image_path":       {"image", "grid"},
-	"image_url":        {"image", "grid"},
-	"image_base64":     {"image", "grid"},
-	"instructions":     {"image", "grid", "text"},
-	"rows":             {"grid"},
-	"cols":             {"grid"},
-	"text":             {"text"},
-	"case_sensitive":   {"image"},
+	"site_key":              {"recaptcha_v2", "recaptcha_v3", "turnstile", "hcaptcha"},
+	"page_url":              {"recaptcha_v2", "recaptcha_v3", "turnstile", "aws_waf", "hcaptcha"},
+	"action":                {"recaptcha_v3", "turnstile"},
+	"data":                  {"turnstile"},
+	"page_data":             {"turnstile"},
+	"key":                   {"aws_waf"},
+	"iv":                    {"aws_waf"},
+	"context":               {"aws_waf"},
+	"challenge_script":      {"aws_waf"},
+	"captcha_script":        {"aws_waf"},
+	"is_invisible":          {"hcaptcha"},
+	"rqdata":                {"hcaptcha"},
+	"domain":                {"hcaptcha"},
+	"fallback_to_actual_ua": {"hcaptcha"},
+	"user_agent":            {"turnstile", "aws_waf", "hcaptcha"},
+	"proxy":                 {"recaptcha_v2", "turnstile", "aws_waf", "hcaptcha"},
+	"image_path":            {"image", "grid"},
+	"image_url":             {"image", "grid"},
+	"image_base64":          {"image", "grid"},
+	"instructions":          {"image", "grid", "text"},
+	"rows":                  {"grid"},
+	"cols":                  {"grid"},
+	"text":                  {"text"},
+	"case_sensitive":        {"image"},
 }
 
 func parseSolveArgs(raw json.RawMessage) (solveArgs, *toolError) {
@@ -117,6 +126,7 @@ func parseSolveArgs(raw json.RawMessage) (solveArgs, *toolError) {
 	}
 	trim := []*string{&args.Type, &args.SiteKey, &args.PageURL, &args.Action, &args.Data, &args.PageData,
 		&args.Key, &args.IV, &args.Context, &args.ChallengeScript, &args.CaptchaScript,
+		&args.RqData, &args.Domain,
 		&args.UserAgent, &args.ImagePath, &args.ImageURL, &args.Instructions, &args.Text}
 	for _, field := range trim {
 		*field = strings.TrimSpace(*field)
@@ -137,9 +147,13 @@ func (a solveArgs) given() []string {
 		"key":              a.Key != "",
 		"iv":               a.IV != "",
 		"context":          a.Context != "",
-		"challenge_script": a.ChallengeScript != "",
-		"captcha_script":   a.CaptchaScript != "",
-		"user_agent":       a.UserAgent != "",
+		"challenge_script":      a.ChallengeScript != "",
+		"captcha_script":        a.CaptchaScript != "",
+		"is_invisible":          a.IsInvisible,
+		"rqdata":                a.RqData != "",
+		"domain":                a.Domain != "",
+		"fallback_to_actual_ua": a.FallbackToActualUA != nil,
+		"user_agent":            a.UserAgent != "",
 		"proxy":            hasProxy(a.Proxy),
 		"image_path":       a.ImagePath != "",
 		"image_url":        a.ImageURL != "",
@@ -169,6 +183,7 @@ var required = map[string][]string{
 	"recaptcha_v3": {"site_key", "page_url", "action"},
 	"turnstile":    {"site_key", "page_url"},
 	"aws_waf":      {"page_url", "proxy"},
+	"hcaptcha":     {"site_key", "page_url"},
 	"grid":         {"instructions"},
 	"text":         {"text"},
 }
@@ -273,8 +288,19 @@ func checkSiteKey(captchaType, key string) *toolError {
 	if key == "" {
 		return nil
 	}
-	if uuidKey.MatchString(key) {
-		return errForeignSiteKey()
+	isUUID := uuidKey.MatchString(key)
+	if captchaType == "hcaptcha" && !isUUID {
+		turnstileKey := len(key) >= 2 && strings.Contains("0123", key[:1]) && key[1] == 'x'
+		if turnstileKey {
+			return errOtherKind("Cloudflare Turnstile", "turnstile")
+		}
+		if strings.HasPrefix(key, "6L") {
+			return errOtherKind("reCAPTCHA", "recaptcha_v2 or recaptcha_v3")
+		}
+		return errArguments("hcaptcha site_key must be a 36-character UUID copied from data-sitekey.")
+	}
+	if isUUID && captchaType != "hcaptcha" {
+		return errOtherKind("hCaptcha", "hcaptcha")
 	}
 	turnstileKey := len(key) >= 2 && strings.Contains("0123", key[:1]) && key[1] == 'x'
 	if turnstileKey && len(key) == 2 {

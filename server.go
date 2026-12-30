@@ -114,6 +114,7 @@ type taskOutput struct {
 	Type        string     `json:"type,omitempty"`
 	Answer      string     `json:"answer,omitempty"`
 	UserAgent   string     `json:"user_agent,omitempty"`
+	RespKey     string     `json:"resp_key,omitempty"`
 	SolveTimeMs int64      `json:"solve_time_ms,omitempty"`
 	Charged     *bool      `json:"charged,omitempty"`
 	Next        string     `json:"next,omitempty"`
@@ -370,6 +371,21 @@ func buildTask(a solveArgs, image []byte) skipcap.Task {
 			ChallengeScript: a.ChallengeScript,
 			CaptchaScript:   a.CaptchaScript,
 			UserAgent:       a.UserAgent,
+		}
+	case "hcaptcha":
+		var enterprise *skipcap.HCaptchaEnterprisePayload
+		if a.RqData != "" {
+			enterprise = &skipcap.HCaptchaEnterprisePayload{RqData: a.RqData}
+		}
+		return skipcap.HCaptchaTask{
+			SiteKey:            a.SiteKey,
+			WebsiteURL:         a.PageURL,
+			TaskProxy:          proxy,
+			IsInvisible:        a.IsInvisible,
+			EnterprisePayload:  enterprise,
+			Domain:             a.Domain,
+			UserAgent:          a.UserAgent,
+			FallbackToActualUA: a.FallbackToActualUA,
 		}
 	case "grid":
 		return skipcap.GridTask{Image: image, Instructions: a.Instructions, Rows: a.Rows.n, Cols: a.Cols.n}

@@ -133,6 +133,14 @@ var typeEntries = map[string]typeEntry{
 		values:   "page_url: full protected page address; proxy: your proxy object (required); user_agent: your browser User-Agent; optional key, iv and context from window.gokuProps only when opening page_url directly does not show the check",
 		answer:   "an aws-waf-token cookie value; send it through the same proxy and with user_agent if the result has one",
 	},
+	"hcaptcha": {
+		name:     "hCaptcha checkbox, invisible and Enterprise (rqdata)",
+		required: "site_key, page_url",
+		optional: "proxy, is_invisible, rqdata, domain, user_agent, fallback_to_actual_ua",
+		marks:    `class h-captcha, script or iframe from hcaptcha.com; invisible: data-size="invisible"`,
+		values:   "site_key: 36-character UUID from data-sitekey or sitekey=; page_url: full address of the page; rqdata: Enterprise challenge string when present",
+		answer:   "a token (and optional resp_key for Enterprise); send it with user_agent if the result has one",
+	},
 	"image": {
 		name:     "distorted text in a picture",
 		required: "one of image_path, image_url, image_base64",

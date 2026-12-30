@@ -103,6 +103,7 @@ When an accepted task is not solved, the JSON API answers HTTP 200 with `status:
 - [`recaptcha_not_configured`](https://skipcap.io/docs/errors/recaptcha_not_configured.md): reCAPTCHA solving is not available now
 - [`turnstile_not_configured`](https://skipcap.io/docs/errors/turnstile_not_configured.md): Turnstile solving is not available now
 - [`aws_waf_not_configured`](https://skipcap.io/docs/errors/aws_waf_not_configured.md): AWS WAF solving is not available now
+- [`hcaptcha_not_configured`](https://skipcap.io/docs/errors/hcaptcha_not_configured.md): hCaptcha solving is not available now
 - [`ERROR_NO_SLOT_AVAILABLE`](https://skipcap.io/docs/errors/ERROR_NO_SLOT_AVAILABLE.md): The task was not completed this time
 - [`ERROR_INTERNAL_ERROR`](https://skipcap.io/docs/errors/ERROR_INTERNAL_ERROR.md): Server error
 

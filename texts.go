@@ -9,19 +9,20 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// Public text of the tools: docs/specs/spec-skipcap-mcp/tools.md, version v8.
+// Public text of the tools: docs/specs/spec-skipcap-mcp/tools.md, version v9.
 // A change here needs a new round of agent-usability-tests.md; the tests
 // compare these texts with tools.md and with testdata/tools.golden.json.
 
-const instructions = `SkipCap solves CAPTCHAs: reCAPTCHA v2 and v3 (also Enterprise), Cloudflare Turnstile and the full-page Cloudflare check, AWS WAF token checks, text in images, tile grids and text questions. Flow: skipcap_solve with the type and the page values (it waits for the answer), use the answer at once, then skipcap_report good or bad. If the site rejects a token: report bad, then call skipcap_solve for the CAPTCHA now on the page. A skipcap_solve call makes at most one paid task.`
+const instructions = `SkipCap solves CAPTCHAs: reCAPTCHA v2 and v3 (also Enterprise), Cloudflare Turnstile and the full-page Cloudflare check, AWS WAF token checks, hCaptcha (also Enterprise), text in images, tile grids and text questions. Flow: skipcap_solve with the type and the page values (it waits for the answer), use the answer at once, then skipcap_report good or bad. If rejected: report bad, then call skipcap_solve for the CAPTCHA now on the page. A skipcap_solve call makes at most one paid task.`
 
-const solveDescription = `Solve one CAPTCHA and return the answer. Use it when a page shows reCAPTCHA, Cloudflare Turnstile or AWS WAF, or when you have a CAPTCHA image or question. A call makes at most one paid task: none when it gets the task of the same CAPTCHA already sent, or ends before sending.
+const solveDescription = `Solve one CAPTCHA and return the answer. Use it when a page shows reCAPTCHA, Cloudflare Turnstile, AWS WAF or hCaptcha, or when you have a CAPTCHA image or question. A call makes at most one paid task: none when it gets the task of the same CAPTCHA already sent, or ends before sending.
 
 Pick ` + "`type`" + `:
 - recaptcha_v2: the reCAPTCHA checkbox ("I'm not a robot"), its image challenge, or invisible reCAPTCHA v2 (data-size="invisible"), also reCAPTCHA Enterprise. Marks: class g-recaptcha, a script or iframe from google.com/recaptcha or recaptcha.net. Needs site_key and page_url.
 - recaptcha_v3: reCAPTCHA without a checkbox; the page loads api.js?render=KEY and calls grecaptcha.execute(KEY, {action}), and the site checks that token when the form is sent. Solve it when you send such a form yourself or the site rejected your browser's token. Needs site_key, page_url and action.
 - turnstile: a Cloudflare Turnstile widget (class cf-turnstile, script from challenges.cloudflare.com), or the full-page Cloudflare check ("Just a moment..."). Needs site_key and page_url. For the full-page check also pass page_data, and data and action if the page has them.
 - aws_waf: AWS WAF silent JS challenge (HTTP 202, x-amzn-waf-action: challenge) or interactive CAPTCHA (HTTP 405, x-amzn-waf-action: captcha, window.gokuProps). Needs page_url and proxy; pass user_agent when known. Pass key, iv and context (all three together) only when opening page_url directly does not show the check.
+- hcaptcha: hCaptcha checkbox, invisible (data-size="invisible"), or Enterprise (rqdata). Marks: class h-captcha, a script or iframe from hcaptcha.com, UUID site_key. Needs site_key and page_url; proxy is optional (recommended with rqdata).
 - image: distorted text in a picture. Pass the picture in image_path, image_url or image_base64.
 - grid: a picture of tiles to select. Pass the picture and instructions.
 - text: a question in words. Pass it in text.
@@ -31,7 +32,7 @@ site_key is the data-sitekey attribute of the widget, or the k= / sitekey= / ren
 
 Waits up to {WAIT} s. If the answer is not ready, the result has status "processing" and a task_id: call skipcap_get_result with it. Do not call skipcap_solve again for the same CAPTCHA.
 
-Returns the answer: text for image and text, tiles such as click:1/4/7 for grid, an aws-waf-token cookie value for aws_waf, a token for the others. A token expires soon: reCAPTCHA after 2 minutes, Turnstile after 5. If the result has user_agent, send the token with that User-Agent. After the site accepts or rejects the answer, call skipcap_report.`
+Returns the answer: text for image and text, tiles such as click:1/4/7 for grid, an aws-waf-token cookie value for aws_waf, a token for the others (and resp_key when present for Enterprise hCaptcha). A token expires soon: reCAPTCHA after 2 minutes, Turnstile after 5. If the result has user_agent, send the token with that User-Agent. After the site accepts or rejects the answer, call skipcap_report.`
 
 const getResultDescription = `Get the answer of a task that skipcap_solve returned with status "processing". Waits up to {WAIT} s and returns as soon as the answer is ready. If it is still "processing", call it again with the same task_id. Free: it does not create a task.`
 
@@ -45,9 +46,9 @@ const listTypesDescription = `List the CAPTCHA types SkipCap solves, the fields 
 const solveInputSchema = `{
   "type": "object",
   "properties": {
-    "type": {"type": "string", "enum": ["recaptcha_v2", "recaptcha_v3", "turnstile", "aws_waf", "image", "grid", "text"]},
-    "site_key": {"type": "string", "description": "recaptcha_v2, recaptcha_v3, turnstile: the site key of the widget."},
-    "page_url": {"type": "string", "description": "recaptcha_v2, recaptcha_v3, turnstile, aws_waf: full http(s) address of the page with the widget or check."},
+    "type": {"type": "string", "enum": ["recaptcha_v2", "recaptcha_v3", "turnstile", "aws_waf", "hcaptcha", "image", "grid", "text"]},
+    "site_key": {"type": "string", "description": "recaptcha_v2, recaptcha_v3, turnstile, hcaptcha: the site key of the widget (UUID for hcaptcha)."},
+    "page_url": {"type": "string", "description": "recaptcha_v2, recaptcha_v3, turnstile, aws_waf, hcaptcha: full http(s) address of the page with the widget or check."},
     "action": {"type": "string", "description": "recaptcha_v3: required, the action passed to grecaptcha.execute, such as login. turnstile: optional data-action."},
     "data": {"type": "string", "description": "turnstile: the cData value, if the page has one."},
     "page_data": {"type": "string", "description": "turnstile on the full-page Cloudflare check: the chlPageData value."},
@@ -56,10 +57,14 @@ const solveInputSchema = `{
     "context": {"type": "string", "description": "aws_waf, optional: window.gokuProps.context. Must be passed together with key and iv."},
     "challenge_script": {"type": "string", "description": "aws_waf, optional: full http(s) URL of challenge.js when needed for an embedded integration."},
     "captcha_script": {"type": "string", "description": "aws_waf, optional: full http(s) URL of captcha.js when needed for an embedded integration."},
-    "user_agent": {"type": "string", "description": "turnstile and aws_waf, optional: the exact User-Agent of the browser or client that will use the token. Leave it out if you do not know it; never make one up."},
+    "is_invisible": {"type": "boolean", "description": "hcaptcha, optional: set to true for invisible hCaptcha widgets."},
+    "rqdata": {"type": "string", "description": "hcaptcha, optional: Enterprise rqdata challenge string when present on the page."},
+    "domain": {"type": "string", "description": "hcaptcha, optional: custom API hostname, up to 253 bytes."},
+    "fallback_to_actual_ua": {"type": "boolean", "description": "hcaptcha, optional: whether user_agent may fall back when it cannot be applied verbatim (default true)."},
+    "user_agent": {"type": "string", "description": "turnstile, aws_waf and hcaptcha, optional: the exact User-Agent of the browser or client that will use the token. Leave it out if you do not know it; never make one up."},
     "proxy": {
       "type": "object",
-      "description": "aws_waf: required. recaptcha_v2 and turnstile: optional, when the site must see the same IP address as your browser.",
+      "description": "aws_waf: required. recaptcha_v2, turnstile and hcaptcha: optional (recommended for hcaptcha Enterprise rqdata), when the site must see the same IP address as your browser.",
       "properties": {
         "type": {"type": "string", "enum": ["http", "https", "socks4", "socks5"]},
         "host": {"type": "string"},
@@ -95,6 +100,7 @@ const taskOutputSchema = `{
     "type": {"type": "string"},
     "answer": {"type": "string"},
     "user_agent": {"type": "string"},
+    "resp_key": {"type": "string"},
     "solve_time_ms": {"type": "integer"},
     "charged": {"type": "boolean"},
     "next": {"type": "string"},

@@ -125,6 +125,10 @@ reCAPTCHA v3 has no widget on the page: take the key and the action from `grecap
 
 On the Cloudflare “Just a moment…” page the token goes back through the callback of `turnstile.render`: see [the Cloudflare challenge page](https://skipcap.io/docs/cloudflare-challenge.md).
 
+For AWS WAF HTTP 202 challenges or HTTP 405 CAPTCHAs, obtain `aws-waf-token` through the same proxy and add it to the browser context with `solution.user_agent`: see the [AWS WAF guide](https://skipcap.io/docs/aws-waf.md).
+
+For hCaptcha checkbox, invisible, and Enterprise widgets, see the [hCaptcha guide](https://skipcap.io/docs/hcaptcha.md).
+
 SDK errors inherit from `SkipCapError`; what each error code means is in [Troubleshooting](https://skipcap.io/docs/troubleshooting.md).
 
 ## Other browser tools: Puppeteer, Patchright, and Nodriver

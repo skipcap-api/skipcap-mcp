@@ -67,8 +67,8 @@ var apiCodes = map[string]codeText{
 	"insufficient_scope":  {actionStop, "the API key does not have the access this request needs.", "stop. Only the user can fix this: ask them to create a key with the needed access in the SkipCap dashboard, put it in SKIPCAP_API_KEY in the skipcap server settings and restart the client. No tool can set the key."},
 
 	"invalid_json":                    {actionFix, "the request could not be read.", "check the arguments against the tool description and call the tool again."},
-	"missing_type":                    {actionFix, "the type is missing.", "pass type: recaptcha_v2, recaptcha_v3, turnstile, aws_waf, image, grid or text, then call skipcap_solve again."},
-	"invalid_type":                    {actionFix, "the type is unknown.", "pass type: recaptcha_v2, recaptcha_v3, turnstile, aws_waf, image, grid or text, then call skipcap_solve again."},
+	"missing_type":                    {actionFix, "the type is missing.", "pass type: recaptcha_v2, recaptcha_v3, turnstile, aws_waf, hcaptcha, image, grid or text, then call skipcap_solve again."},
+	"invalid_type":                    {actionFix, "the type is unknown.", "pass type: recaptcha_v2, recaptcha_v3, turnstile, aws_waf, hcaptcha, image, grid or text, then call skipcap_solve again."},
 	"unsupported_type":                {actionStop, "tasks of this type are not accepted now.", nextType},
 	"empty_image":                     {actionFix, "the picture is empty.", "pass the whole picture in image_path, image_url or image_base64, then call skipcap_solve again."},
 	"empty_text":                      {actionFix, "the question (text) or, for grid, what to select (instructions) is empty.", "pass the question in text, or for grid what to select in instructions, then call skipcap_solve again."},
@@ -116,6 +116,7 @@ var apiCodes = map[string]codeText{
 	"recaptcha_not_configured": {actionStop, "reCAPTCHA tasks are not available now.", nextType},
 	"turnstile_not_configured": {actionStop, "Turnstile tasks are not available now.", nextType},
 	"aws_waf_not_configured":   {actionStop, "AWS WAF tasks are not available now.", nextType},
+	"hcaptcha_not_configured":  {actionStop, "hCaptcha tasks are not available now.", nextType},
 	"ERROR_NO_SLOT_AVAILABLE":  {actionWait, "the task could not be completed at this moment.", ""},
 	"ERROR_INTERNAL_ERROR":     {actionSameOnce, "the task failed because of a server error.", ""},
 }
@@ -200,7 +201,7 @@ func errArguments(what string) *toolError {
 func errForeignSiteKey() *toolError {
 	return &toolError{
 		Code:    "site_key_mismatch",
-		Message: "this site key is not a reCAPTCHA or Cloudflare Turnstile key, so no task was created and nothing was charged.",
+		Message: "this site key is not a reCAPTCHA, Cloudflare Turnstile or hCaptcha key, so no task was created and nothing was charged.",
 		Next:    "do not send this widget again with another type; tell the user that SkipCap cannot solve this CAPTCHA.",
 		Action:  actionStop,
 	}

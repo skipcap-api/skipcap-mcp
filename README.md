@@ -1,7 +1,7 @@
 # skipcap-mcp
 
 The SkipCap MCP server lets an AI agent solve CAPTCHAs: reCAPTCHA v2 and v3 (also Enterprise), Cloudflare
-Turnstile and the full-page Cloudflare check, AWS WAF token checks, text in images, tile grids and text questions. It runs on your
+Turnstile and the full-page Cloudflare check, AWS WAF token checks, hCaptcha (including invisible and Enterprise), text in images, tile grids and text questions. It runs on your
 computer over stdio and uses your SkipCap API key.
 
 ## Tools

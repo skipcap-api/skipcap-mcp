@@ -14,8 +14,10 @@ func TestSiteKeyCheckBeforeAPaidTask(t *testing.T) {
 	cases := []struct {
 		args, next string
 	}{
-		{`{"type":"recaptcha_v2","site_key":"a5f74b19-9e45-40e0-b45d-47ff91b7a6c2","page_url":"https://example.com/"}`, "tell the user that SkipCap cannot solve this CAPTCHA"},
-		{`{"type":"turnstile","site_key":" A5F74B19-9E45-40E0-B45D-47FF91B7A6C2 ","page_url":"https://example.com/"}`, "tell the user that SkipCap cannot solve this CAPTCHA"},
+		{`{"type":"recaptcha_v2","site_key":"a5f74b19-9e45-40e0-b45d-47ff91b7a6c2","page_url":"https://example.com/"}`, "call skipcap_solve with type hcaptcha."},
+		{`{"type":"turnstile","site_key":" A5F74B19-9E45-40E0-B45D-47FF91B7A6C2 ","page_url":"https://example.com/"}`, "call skipcap_solve with type hcaptcha."},
+		{`{"type":"hcaptcha","site_key":"6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI","page_url":"https://example.com/"}`, "call skipcap_solve with type recaptcha_v2 or recaptcha_v3."},
+		{`{"type":"hcaptcha","site_key":"0x4AAAAAAAtest","page_url":"https://example.com/"}`, "call skipcap_solve with type turnstile."},
 		{`{"type":"recaptcha_v3","site_key":"0x4AAAAAAAtest","page_url":"https://example.com/","action":"login"}`, "call skipcap_solve with type turnstile."},
 		{`{"type":"recaptcha_v2","site_key":"1x00000000000000000000AA","page_url":"https://example.com/"}`, "call skipcap_solve with type turnstile."},
 		{`{"type":"turnstile","site_key":"6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI","page_url":"https://example.com/"}`, "call skipcap_solve with type recaptcha_v2 or recaptcha_v3."},
@@ -45,12 +47,13 @@ func TestArgumentChecks(t *testing.T) {
 		args, code, part string
 	}{
 		{`{}`, "invalid_arguments", "type is missing"},
-		{`{"type":"hcaptcha","site_key":"x","page_url":"https://example.com/"}`, "invalid_arguments", "is not one of"},
+		{`{"type":"funcaptcha","site_key":"x","page_url":"https://example.com/"}`, "invalid_arguments", "is not one of"},
+		{`{"type":"hcaptcha","site_key":"not-a-uuid","page_url":"https://example.com/"}`, "invalid_arguments", "36-character UUID"},
 		{`{"type":"recaptcha_v2","site_key":"6Lx"}`, "invalid_arguments", "recaptcha_v2 needs page_url."},
 		{`{"type":"recaptcha_v3","site_key":"6Lx","page_url":"https://example.com/"}`, "invalid_arguments", "recaptcha_v3 needs action."},
 		{`{"type":"recaptcha_v2","site_key":"6Lx","page_url":"example.com/login"}`, "invalid_arguments", "page_url must be the full address"},
-		{`{"type":"recaptcha_v2","site_key":"6Lx","page_url":"https://example.com/","user_agent":"Mozilla/5.0"}`, "invalid_arguments", "user_agent is a field of turnstile and aws_waf, not of recaptcha_v2"},
-		{`{"type":"recaptcha_v3","site_key":"6Lx","page_url":"https://e.com/","action":"a","proxy":{"type":"http","host":"p.example.com","port":80}}`, "invalid_arguments", "proxy is a field of recaptcha_v2, turnstile and aws_waf"},
+		{`{"type":"recaptcha_v2","site_key":"6Lx","page_url":"https://example.com/","user_agent":"Mozilla/5.0"}`, "invalid_arguments", "user_agent is a field of turnstile, aws_waf and hcaptcha, not of recaptcha_v2"},
+		{`{"type":"recaptcha_v3","site_key":"6Lx","page_url":"https://e.com/","action":"a","proxy":{"type":"http","host":"p.example.com","port":80}}`, "invalid_arguments", "proxy is a field of recaptcha_v2, turnstile, aws_waf and hcaptcha"},
 		{`{"type":"image","image_path":"/a.png","image_url":"https://e.com/a.png"}`, "invalid_arguments", "exactly one of image_path, image_url and image_base64"},
 		{`{"type":"grid","image_path":"/a.png"}`, "invalid_arguments", "grid needs instructions."},
 		{`{"type":"turnstile","sitekey":"0x4A","page_url":"https://example.com/"}`, "invalid_arguments", `unknown argument "sitekey"`},

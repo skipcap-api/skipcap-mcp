@@ -4,7 +4,7 @@ The answer was not ready in time
 
 ## What it means
 
-`POST /api/solve` stopped waiting and returned HTTP 504 with the `task_id`. An `image`, `text` or `grid` task is then closed as `failed` with `solve_timeout` in `error.message`; a `recaptcha_v2`, `recaptcha_v3`, `turnstile` or `aws_waf` task may still finish.
+`POST /api/solve` stopped waiting and returned HTTP 504 with the `task_id`. An `image`, `text` or `grid` task is then closed as `failed` with `solve_timeout` in `error.message`; a `recaptcha_v2`, `recaptcha_v3`, `turnstile`, `aws_waf` or `hcaptcha` task may still finish.
 
 The JSON API can also return this code in `error.message` of a [task that ended with an error](https://skipcap.io/docs/troubleshooting.md).
 
