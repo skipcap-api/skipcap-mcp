@@ -50,6 +50,8 @@ const (
 	nextChallenge = "reload the page, read chlPageData, cData and action from it again and call skipcap_solve with the new values; the old values cannot be used again."
 	// AWS WAF key/iv/context parameters expire quickly and belong to one page load.
 	nextAwsWafChallenge = "reload the page, read fresh key, iv and context values from it (or omit all three and pass only page_url, proxy and user_agent) and call skipcap_solve again; the old values expire quickly and cannot be used again."
+	// Akamai Web context and sec_cpt_challenge parameters are single-use.
+	nextAkamaiOneShot = "fetch fresh script, context, or sec_cpt challenge values from the page and call skipcap_solve with the updated material; the old values are single-use."
 )
 
 type codeText struct {
@@ -67,8 +69,8 @@ var apiCodes = map[string]codeText{
 	"insufficient_scope":  {actionStop, "the API key does not have the access this request needs.", "stop. Only the user can fix this: ask them to create a key with the needed access in the SkipCap dashboard, put it in SKIPCAP_API_KEY in the skipcap server settings and restart the client. No tool can set the key."},
 
 	"invalid_json":                    {actionFix, "the request could not be read.", "check the arguments against the tool description and call the tool again."},
-	"missing_type":                    {actionFix, "the type is missing.", "pass type: recaptcha_v2, recaptcha_v3, turnstile, aws_waf, hcaptcha, image, grid or text, then call skipcap_solve again."},
-	"invalid_type":                    {actionFix, "the type is unknown.", "pass type: recaptcha_v2, recaptcha_v3, turnstile, aws_waf, hcaptcha, image, grid or text, then call skipcap_solve again."},
+	"missing_type":                    {actionFix, "the type is missing.", "pass type: recaptcha_v2, recaptcha_v3, turnstile, aws_waf, hcaptcha, akamai_web, image, grid or text, then call skipcap_solve again."},
+	"invalid_type":                    {actionFix, "the type is unknown.", "pass type: recaptcha_v2, recaptcha_v3, turnstile, aws_waf, hcaptcha, akamai_web, image, grid or text, then call skipcap_solve again."},
 	"unsupported_type":                {actionStop, "tasks of this type are not accepted now.", nextType},
 	"empty_image":                     {actionFix, "the picture is empty.", "pass the whole picture in image_path, image_url or image_base64, then call skipcap_solve again."},
 	"empty_text":                      {actionFix, "the question (text) or, for grid, what to select (instructions) is empty.", "pass the question in text, or for grid what to select in instructions, then call skipcap_solve again."},
@@ -77,7 +79,7 @@ var apiCodes = map[string]codeText{
 	"missing_recaptcha_params":        {actionFix, "site_key or page_url is empty.", "pass the data-sitekey value from the page in site_key and the full page address in page_url, then call skipcap_solve again."},
 	"invalid_recaptcha_action":        {actionFix, "the action is missing or invalid.", "pass the action from grecaptcha.execute as it is (Latin letters, digits, underscores and slashes), then call skipcap_solve again."},
 	"invalid_recaptcha_params":        {actionFix, "site_key has an invalid format.", "copy the data-sitekey value from the page exactly, without spaces, quotes or extra characters, then call skipcap_solve again."},
-	"invalid_page_url":                {actionFix, "page_url (or challenge_script / captcha_script for aws_waf) is not a full public address starting with http:// or https://.", "pass full public http:// or https:// addresses for page_url (and any script URLs), then call skipcap_solve again. Pages on localhost, internal domains or private IP addresses cannot be solved."},
+	"invalid_page_url":                {actionFix, "page_url (or material.script_url for akamai_web, or challenge_script / captcha_script for aws_waf) is malformed or not a valid http:// or https:// address without userinfo (or uses a non-public host for recaptcha, aws_waf or hcaptcha).", "pass full http:// or https:// addresses without embedded credentials (public addresses for recaptcha, aws_waf and hcaptcha; localhost, internal domains and private IP addresses are rejected for those types), then call skipcap_solve again."},
 	"unsupported_recaptcha_option":    {actionFix, "a reCAPTCHA task does not take user_agent, and recaptcha_v3 does not take proxy.", "remove user_agent, and proxy for recaptcha_v3, then call skipcap_solve again."},
 	"missing_turnstile_params":        {actionFix, "site_key or page_url is empty.", "pass the data-sitekey value of the widget in site_key and the full address of the page in page_url, then call skipcap_solve again."},
 	"invalid_turnstile_params":        {actionFix, "a Turnstile value is too long or malformed: page_url is not a full http(s) address, or action or data has characters other than Latin letters, digits, _ and -.", "copy the values from the page as they are, pass the full page address with https:// and without the part after #, then call skipcap_solve again."},
@@ -108,17 +110,26 @@ var apiCodes = map[string]codeText{
 	"ERROR_RATE_LIMIT":     {actionWait, "too many requests came in a short time.", ""},
 	"quota_unavailable":    {actionWait, "the account request limit could not be checked, so no task was created.", ""},
 
-	"no_slot_available":        {actionWait, "the task could not be accepted at this moment.", ""},
-	"idempotency_unavailable":  {actionWait, "the request could not be accepted at this moment; no new task was created.", ""},
-	"internal_error":           {actionWait, "the request could not be processed because of a server error.", ""},
-	"unknown_status":           {actionWait, "the state of the task could not be determined.", ""},
-	"solver_not_configured":    {actionStop, "tasks of this type are not available now.", nextType},
-	"recaptcha_not_configured": {actionStop, "reCAPTCHA tasks are not available now.", nextType},
-	"turnstile_not_configured": {actionStop, "Turnstile tasks are not available now.", nextType},
-	"aws_waf_not_configured":   {actionStop, "AWS WAF tasks are not available now.", nextType},
-	"hcaptcha_not_configured":  {actionStop, "hCaptcha tasks are not available now.", nextType},
-	"ERROR_NO_SLOT_AVAILABLE":  {actionWait, "the task could not be completed at this moment.", ""},
-	"ERROR_INTERNAL_ERROR":     {actionSameOnce, "the task failed because of a server error.", ""},
+	"no_slot_available":         {actionWait, "the task could not be accepted at this moment.", ""},
+	"idempotency_unavailable":   {actionWait, "the request could not be accepted at this moment; no new task was created.", ""},
+	"internal_error":            {actionWait, "the request could not be processed because of a server error.", ""},
+	"unknown_status":            {actionWait, "the state of the task could not be determined.", ""},
+	"solver_not_configured":     {actionStop, "tasks of this type are not available now.", nextType},
+	"recaptcha_not_configured":  {actionStop, "reCAPTCHA tasks are not available now.", nextType},
+	"turnstile_not_configured":  {actionStop, "Turnstile tasks are not available now.", nextType},
+	"aws_waf_not_configured":    {actionStop, "AWS WAF tasks are not available now.", nextType},
+	"hcaptcha_not_configured":   {actionStop, "hCaptcha tasks are not available now.", nextType},
+	"akamai_not_configured":     {actionStop, "Akamai Web tasks are not available now.", nextType},
+	"missing_akamai_params":     {actionFix, "required Akamai Web parameters are missing or invalid.", "check material.family, page_url (or material.sec_cpt_challenge and material.sec_cpt_cookie for sec_cpt), script and challenge values, then call skipcap_solve again."},
+	"unsupported_flow_family":   {actionFix, "material.family is not a supported Akamai Web family.", "set material.family to sensor_v2, sensor_v3, sbsd, interstitial or sec_cpt and pass its required fields, then call skipcap_solve again."},
+	"akamai_error":              {actionFix, "the Akamai Web payload or challenge material was rejected.", "capture fresh challenge script, cookies and headers from the page and call skipcap_solve with updated material."},
+	"akamai_context_expired":    {actionFix, "the material.context token expired after 180 seconds.", "start a fresh chain from step 1 with freshly captured script inputs and cookies, then call skipcap_solve again."},
+	"akamai_context_invalid":    {actionFix, "material.context did not match step 1 inputs or reached the 8-step limit.", "keep page_url, script_url, profile, user_agent, accept_language and client_ip identical across steps or start from step 1 with fresh inputs, then call skipcap_solve again."},
+	"akamai_script_unavailable": {actionFix, "the script referenced by script_hash or bare context is unavailable.", "send full material.script, or include material.script_units alongside material.context, then call skipcap_solve again."},
+	"runtime_failed":            {actionSameOnce, "the task could not be completed due to a temporary server error.", ""},
+	"solver_deadline_exceeded":  {actionSameOnce, "the task did not finish before the time limit.", ""},
+	"ERROR_NO_SLOT_AVAILABLE":   {actionWait, "the task could not be completed at this moment.", ""},
+	"ERROR_INTERNAL_ERROR":      {actionSameOnce, "the task failed because of a server error.", ""},
 }
 
 // errorContext is where an API code came from.
@@ -128,6 +139,7 @@ type errorContext struct {
 	taskFailed      bool   // the task ended without an answer; asking for it again does not help
 	challenge       bool   // Turnstile full-page check: its values are valid once
 	awsWafChallenge bool   // AWS WAF task with key/iv/context: its values expire quickly and are single-use
+	akamaiOneShot   bool   // Akamai Web task with context or sec_cpt_challenge: single-use values
 }
 
 // apiError turns a code of the API into the error of a tool. A code outside
@@ -164,10 +176,13 @@ func apiError(code string, ctx errorContext) *toolError {
 			next = fmt.Sprintf("wait %d s, then call the same tool again with the same arguments. If you cannot wait, stop and tell the user to try again in %d s.", pause, pause)
 		}
 	}
-	if (ctx.challenge || ctx.awsWafChallenge) && ctx.taskFailed && action != actionStop {
+	if (ctx.challenge || ctx.awsWafChallenge || ctx.akamaiOneShot) && ctx.taskFailed && action != actionStop {
 		reloadNext := nextChallenge
-		if ctx.awsWafChallenge {
+		switch {
+		case ctx.awsWafChallenge:
 			reloadNext = nextAwsWafChallenge
+		case ctx.akamaiOneShot:
+			reloadNext = nextAkamaiOneShot
 		}
 		// Single-use challenge parameters never go again with the same values.
 		if action == actionFix {

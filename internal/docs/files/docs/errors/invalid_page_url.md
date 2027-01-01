@@ -4,11 +4,11 @@ The page address is not valid
 
 ## What it means
 
-A reCAPTCHA, AWS WAF or hCaptcha task came with a URL field (`page_url` for reCAPTCHA, `website_url` or `page_url` for AWS WAF and hCaptcha, or `challenge_script` / `captcha_script` for AWS WAF) that is not a full address starting with `http://` or `https://`, or whose host is not public.
+A task came with a malformed or non-`http(s)` URL (`page_url` for reCAPTCHA, `page_url` / `material.script_url` without userinfo for `akamai_web`, `website_url` / `page_url` for AWS WAF and hCaptcha, or `challenge_script` / `captcha_script` for AWS WAF), or with a non-public host for reCAPTCHA, AWS WAF, or hCaptcha (missing URLs on `akamai_web` script flows return `missing_akamai_params`).
 
 ## What to do
 
-Pass a full public `http://` or `https://` address for the page (and for any optional AWS WAF script URL). Addresses on `localhost`, internal domains or private IP addresses are rejected.
+Pass a full `http://` or `https://` address without embedded credentials. For reCAPTCHA, AWS WAF (including optional script URLs), and hCaptcha, `localhost`, internal domains and private IP addresses are rejected.
 
 ## Can I retry?
 

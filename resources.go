@@ -141,6 +141,14 @@ var typeEntries = map[string]typeEntry{
 		values:   "site_key: 36-character UUID from data-sitekey or sitekey=; page_url: full address of the page; rqdata: Enterprise challenge string when present",
 		answer:   "a token (and optional resp_key for Enterprise); send it with user_agent if the result has one",
 	},
+	"akamai_web": {
+		name:     "Akamai Web challenge payload (sensor_v2, sensor_v3, sbsd, interstitial, sec_cpt)",
+		required: "material (with family); page_url and material.script_url for non-sec_cpt flows; sec_cpt_challenge and sec_cpt_cookie for sec_cpt",
+		optional: "profile, user_agent, accept_language, cookies, client_ip, script, script_hash, script_units, xhr_overrides, abck, bmsz, context",
+		marks:    "Akamai _abck, bm_sz or ak_bmsc cookies, Akamai sensor script, /_sec/cp_challenge or sbsd challenge",
+		values:   "page_url: full http(s) address; material.family: sensor_v2, sensor_v3, sbsd, interstitial or sec_cpt; pass client cookies and script/challenge inputs in material",
+		answer:   "a JSON string with the payload, headers or continuation token to submit in your next request",
+	},
 	"image": {
 		name:     "distorted text in a picture",
 		required: "one of image_path, image_url, image_base64",

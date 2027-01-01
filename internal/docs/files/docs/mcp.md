@@ -105,7 +105,7 @@ Using a downloaded binary instead of `npx`: set `command` to the full path of `s
 
 Once connected, the server exposes five tools in a fixed order so agents can solve, wait, report, and inspect types without writing HTTP code.
 
-- `skipcap_solve`: Solve one CAPTCHA (`recaptcha_v2`, `recaptcha_v3` including Enterprise, `turnstile` including the full-page Cloudflare check, `aws_waf` token check, `hcaptcha` including invisible and Enterprise, `image`, `grid`, or `text`) and wait for the answer or return a `task_id`.
+- `skipcap_solve`: Solve one CAPTCHA (`recaptcha_v2`, `recaptcha_v3` including Enterprise, `turnstile` including the full-page Cloudflare check, `aws_waf` token check, `hcaptcha` including invisible and Enterprise, `akamai_web`, `image`, `grid`, or `text`) and wait for the answer or return a `task_id`.
 - `skipcap_get_result`: Wait for the answer of a task that returned `processing` with a `task_id`, without creating a new task.
 - `skipcap_report`: Report `good` or `bad` for a completed task within five minutes after solving.
 - `skipcap_balance`: Show the account balance and session spending counters, or a link to the dashboard if the balance cannot be read. Works without `SKIPCAP_API_KEY` for session counters only.

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.0
+
+Akamai Web support and refreshed embedded documentation.
+
+- Add `akamai_web` task type to `skipcap_solve` and `skipcap_list_types`,
+  supporting `sensor_v2`, `sensor_v3`, `sbsd`, `interstitial`, and `sec_cpt`
+  flows via client-supplied `material`, optional `accept_language`, and
+  `cookies`.
+- Add Akamai Web error guidance (`akamai_not_configured`,
+  `missing_akamai_params`, `unsupported_flow_family`, `akamai_error`,
+  `akamai_context_expired`, `akamai_context_invalid`,
+  `akamai_script_unavailable`, `runtime_failed`, `solver_deadline_exceeded`),
+  single-use guidance for `context` and `sec_cpt_challenge`, and redaction of
+  sensitive Akamai cookies, scripts, `xhr_overrides`, `context`, and `sec_cpt`
+  fields.
+- Refresh embedded SkipCap documentation resources with the Akamai Web guide
+  and error catalog.
+
 ## 0.3.1
 
 Release pipeline, provenance, and manifest alignment.

@@ -7,9 +7,13 @@
       "readOnlyHint": false,
       "title": "Solve a CAPTCHA"
     },
-    "description": "Solve one CAPTCHA and return the answer. Use it when a page shows reCAPTCHA, Cloudflare Turnstile, AWS WAF or hCaptcha, or when you have a CAPTCHA image or question. A call makes at most one paid task: none when it gets the task of the same CAPTCHA already sent, or ends before sending.\n\nPick `type`:\n- recaptcha_v2: the reCAPTCHA checkbox (\"I'm not a robot\"), its image challenge, or invisible reCAPTCHA v2 (data-size=\"invisible\"), also reCAPTCHA Enterprise. Marks: class g-recaptcha, a script or iframe from google.com/recaptcha or recaptcha.net. Needs site_key and page_url.\n- recaptcha_v3: reCAPTCHA without a checkbox; the page loads api.js?render=KEY and calls grecaptcha.execute(KEY, {action}), and the site checks that token when the form is sent. Solve it when you send such a form yourself or the site rejected your browser's token. Needs site_key, page_url and action.\n- turnstile: a Cloudflare Turnstile widget (class cf-turnstile, script from challenges.cloudflare.com), or the full-page Cloudflare check (\"Just a moment...\"). Needs site_key and page_url. For the full-page check also pass page_data, and data and action if the page has them.\n- aws_waf: AWS WAF silent JS challenge (HTTP 202, x-amzn-waf-action: challenge) or interactive CAPTCHA (HTTP 405, x-amzn-waf-action: captcha, window.gokuProps). Needs page_url and proxy; pass user_agent when known. Pass key, iv and context (all three together) only when opening page_url directly does not show the check.\n- hcaptcha: hCaptcha checkbox, invisible (data-size=\"invisible\"), or Enterprise (rqdata). Marks: class h-captcha, a script or iframe from hcaptcha.com, UUID site_key. Needs site_key and page_url; proxy is optional (recommended with rqdata).\n- image: distorted text in a picture. Pass the picture in image_path, image_url or image_base64.\n- grid: a picture of tiles to select. Pass the picture and instructions.\n- text: a question in words. Pass it in text.\nUse a type only when you see its marks. A widget from another vendor is none of these types, even if it looks alike: do not send it, call skipcap_list_types or tell the user.\n\nsite_key is the data-sitekey attribute of the widget, or the k= / sitekey= / render= parameter of its script or iframe URL. page_url is the full address of the page with the widget or check.\n\nWaits up to 1 s. If the answer is not ready, the result has status \"processing\" and a task_id: call skipcap_get_result with it. Do not call skipcap_solve again for the same CAPTCHA.\n\nReturns the answer: text for image and text, tiles such as click:1/4/7 for grid, an aws-waf-token cookie value for aws_waf, a token for the others (and resp_key when present for Enterprise hCaptcha). A token expires soon: reCAPTCHA after 2 minutes, Turnstile after 5. If the result has user_agent, send the token with that User-Agent. After the site accepts or rejects the answer, call skipcap_report.",
+    "description": "Solve one CAPTCHA and return the answer. Use it when a page shows reCAPTCHA, Cloudflare Turnstile, AWS WAF, hCaptcha or Akamai Web, or when you have a CAPTCHA image or question. A call makes at most one paid task: none when it gets the task of the same CAPTCHA already sent, or ends before sending.\n\nPick `type`:\n- recaptcha_v2: the reCAPTCHA checkbox (\"I'm not a robot\"), its image challenge, or invisible reCAPTCHA v2 (data-size=\"invisible\"), also reCAPTCHA Enterprise. Marks: class g-recaptcha, a script or iframe from google.com/recaptcha or recaptcha.net. Needs site_key and page_url.\n- recaptcha_v3: reCAPTCHA without a checkbox; the page loads api.js?render=KEY and calls grecaptcha.execute(KEY, {action}), and the site checks that token when the form is sent. Solve it when you send such a form yourself or the site rejected your browser's token. Needs site_key, page_url and action.\n- turnstile: a Cloudflare Turnstile widget (class cf-turnstile, script from challenges.cloudflare.com), or the full-page Cloudflare check (\"Just a moment...\"). Needs site_key and page_url. For the full-page check also pass page_data, and data and action if the page has them.\n- aws_waf: AWS WAF silent JS challenge (HTTP 202, x-amzn-waf-action: challenge) or interactive CAPTCHA (HTTP 405, x-amzn-waf-action: captcha, window.gokuProps). Needs page_url and proxy; pass user_agent when known. Pass key, iv and context (all three together) only when opening page_url directly does not show the check.\n- hcaptcha: hCaptcha checkbox, invisible (data-size=\"invisible\"), or Enterprise (rqdata). Marks: class h-captcha, a script or iframe from hcaptcha.com, UUID site_key. Needs site_key and page_url; proxy is optional (recommended with rqdata).\n- akamai_web: Akamai Web challenge payload (sensor_v2, sensor_v3, sbsd, interstitial or sec_cpt). Marks: _abck, bm_sz or ak_bmsc cookies, Akamai sensor script, /_sec/cp_challenge or sbsd challenge. Needs material (with family), plus page_url and material.script_url for script flows (or sec_cpt_challenge and sec_cpt_cookie for sec_cpt). Pass user_agent, accept_language and cookies from your client when available.\n- image: distorted text in a picture. Pass the picture in image_path, image_url or image_base64.\n- grid: a picture of tiles to select. Pass the picture and instructions.\n- text: a question in words. Pass it in text.\nUse a type only when you see its marks. A widget from another vendor is none of these types, even if it looks alike: do not send it, call skipcap_list_types or tell the user.\n\nsite_key is the data-sitekey attribute of the widget, or the k= / sitekey= / render= parameter of its script or iframe URL. page_url is the full address of the page with the widget or check.\n\nWaits up to 1 s. If the answer is not ready, the result has status \"processing\" and a task_id: call skipcap_get_result with it. Do not call skipcap_solve again for the same CAPTCHA.\n\nReturns the answer: text for image and text, tiles such as click:1/4/7 for grid, an aws-waf-token cookie value for aws_waf, a JSON payload string for akamai_web, or a token for the others (and resp_key when present for Enterprise hCaptcha). A token expires soon: reCAPTCHA after 2 minutes, Turnstile after 5. If the result has user_agent, send the token with that User-Agent. After the site accepts or rejects the answer, call skipcap_report.",
     "inputSchema": {
       "properties": {
+        "accept_language": {
+          "description": "akamai_web, optional: exact Accept-Language header of the HTTP client.",
+          "type": "string"
+        },
         "action": {
           "description": "recaptcha_v3: required, the action passed to grecaptcha.execute, such as login. turnstile: optional data-action.",
           "type": "string"
@@ -34,6 +38,13 @@
         "context": {
           "description": "aws_waf, optional: window.gokuProps.context. Must be passed together with key and iv.",
           "type": "string"
+        },
+        "cookies": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "akamai_web, optional: current site cookies keyed by cookie name.",
+          "type": "object"
         },
         "data": {
           "description": "turnstile: the cData value, if the page has one.",
@@ -76,6 +87,182 @@
           "description": "aws_waf, optional: window.gokuProps.key. Pass key, iv and context all together only when opening page_url directly does not show the check.",
           "type": "string"
         },
+        "material": {
+          "description": "akamai_web, required: client-captured Akamai challenge inputs (family is required; script flows require page_url, script_url and script/script_hash/script_units on Step 1 or context; sec_cpt requires sec_cpt_cookie and sec_cpt_challenge).",
+          "properties": {
+            "abck": {
+              "type": "string"
+            },
+            "bmsz": {
+              "type": "string"
+            },
+            "capture_aux_xhr": {
+              "type": "boolean"
+            },
+            "client_ip": {
+              "type": "string"
+            },
+            "context": {
+              "type": "string"
+            },
+            "emit_judge_probe": {
+              "type": "boolean"
+            },
+            "family": {
+              "enum": [
+                "sensor_v2",
+                "sensor_v3",
+                "sbsd",
+                "interstitial",
+                "sec_cpt"
+              ],
+              "type": "string"
+            },
+            "interaction_rounds": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mouse_rounds": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "profile": {
+              "maxLength": 64,
+              "type": "string"
+            },
+            "sbsd_o": {
+              "type": "string"
+            },
+            "script": {
+              "type": "string"
+            },
+            "script_hash": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "script_units": {
+              "items": {
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "src": {
+                    "maxLength": 4096,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "src",
+                  "code"
+                ],
+                "type": "object"
+              },
+              "maxItems": 32,
+              "type": "array"
+            },
+            "script_url": {
+              "description": "Required for script flows (sensor_v2, sensor_v3, sbsd, interstitial): full http(s) URL of the challenge script without userinfo.",
+              "type": "string"
+            },
+            "sec_cpt_challenge": {
+              "properties": {
+                "count": {
+                  "maximum": 4,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "cpu": {
+                  "const": false,
+                  "description": "Must be omitted or false.",
+                  "type": "boolean"
+                },
+                "difficulty": {
+                  "maximum": 50000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "duration_sec": {
+                  "maximum": 30,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "nonce": {
+                  "maxLength": 8192,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "timeout_ms": {
+                  "maximum": 5000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "timestamp": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "token": {
+                  "maxLength": 8192,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "token",
+                "timestamp",
+                "nonce",
+                "difficulty",
+                "count"
+              ],
+              "type": "object"
+            },
+            "sec_cpt_cookie": {
+              "maxLength": 65536,
+              "type": "string"
+            },
+            "timer_ticks": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "uuid": {
+              "type": "string"
+            },
+            "xhr_overrides": {
+              "items": {
+                "properties": {
+                  "body": {
+                    "type": "string"
+                  },
+                  "content_type": {
+                    "maxLength": 256,
+                    "type": "string"
+                  },
+                  "status": {
+                    "maximum": 599,
+                    "minimum": 100,
+                    "type": "integer"
+                  },
+                  "url_contains": {
+                    "maxLength": 2048,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "url_contains",
+                  "status",
+                  "body"
+                ],
+                "type": "object"
+              },
+              "maxItems": 32,
+              "type": "array"
+            }
+          },
+          "required": [
+            "family"
+          ],
+          "type": "object"
+        },
         "new_task_ok": {
           "description": "Leave it out. Set it to true only when a SkipCap result says that these arguments need new_task_ok for a new task, and only after the user has said yes to a new task that may be charged.",
           "type": "boolean"
@@ -85,7 +272,7 @@
           "type": "string"
         },
         "page_url": {
-          "description": "recaptcha_v2, recaptcha_v3, turnstile, aws_waf, hcaptcha: full http(s) address of the page with the widget or check.",
+          "description": "recaptcha_v2, recaptcha_v3, turnstile, aws_waf, hcaptcha, akamai_web (required unless material.family is sec_cpt): full http(s) address of the page with the widget or check.",
           "type": "string"
         },
         "proxy": {
@@ -146,6 +333,7 @@
             "turnstile",
             "aws_waf",
             "hcaptcha",
+            "akamai_web",
             "image",
             "grid",
             "text"
@@ -153,7 +341,7 @@
           "type": "string"
         },
         "user_agent": {
-          "description": "turnstile, aws_waf and hcaptcha, optional: the exact User-Agent of the browser or client that will use the token. Leave it out if you do not know it; never make one up.",
+          "description": "turnstile, aws_waf, hcaptcha and akamai_web, optional: the exact User-Agent of the browser or client that will use the answer. Leave it out if you do not know it; never make one up.",
           "type": "string"
         }
       },

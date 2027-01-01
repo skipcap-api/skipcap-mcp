@@ -228,10 +228,17 @@ func (s *server) solve(ctx context.Context, req *mcp.CallToolRequest) (*mcp.Call
 		prependStructuredNext(res, strings.TrimSpace(line))
 		return res, nil
 	}
+	akamaiOneShot := false
+	if args.Type == "akamai_web" {
+		if mat, _ := args.akamaiMaterial(); mat != nil {
+			akamaiOneShot = mat.Context != "" || mat.SecCptChallenge != nil
+		}
+	}
 	info := taskInfo{
 		captchaType:     args.Type,
 		challenge:       args.PageData != "",
 		awsWafChallenge: args.Type == "aws_waf" && (args.Key != "" || args.IV != "" || args.Context != ""),
+		akamaiOneShot:   akamaiOneShot,
 	}
 	// The HTTP repeats of the submit stay inside the safe term of its key,
 	// measured on s.session.wall so injected clocks stay consistent; when
@@ -273,6 +280,7 @@ func (s *server) solve(ctx context.Context, req *mcp.CallToolRequest) (*mcp.Call
 			captchaType:     args.Type,
 			challenge:       info.challenge,
 			awsWafChallenge: info.awsWafChallenge,
+			akamaiOneShot:   info.akamaiOneShot,
 		})
 		counted := s.session.submitted(fp, outcome, "", info, problem)
 		switch {
@@ -387,6 +395,15 @@ func buildTask(a solveArgs, image []byte) skipcap.Task {
 			UserAgent:          a.UserAgent,
 			FallbackToActualUA: a.FallbackToActualUA,
 		}
+	case "akamai_web":
+		mat, _ := a.akamaiMaterial()
+		return skipcap.AkamaiWebTask{
+			PageURL:        a.PageURL,
+			Material:       mat,
+			UserAgent:      a.UserAgent,
+			AcceptLanguage: a.AcceptLanguage,
+			Cookies:        cleanCookies(a.Cookies),
+		}
 	case "grid":
 		return skipcap.GridTask{Image: image, Instructions: a.Instructions, Rows: a.Rows.n, Cols: a.Cols.n}
 	case "text":
@@ -424,6 +441,7 @@ func (s *server) wait(ctx, window context.Context, taskID, fp string, pauses *pa
 				captchaType:     info.captchaType,
 				challenge:       ours && info.challenge,
 				awsWafChallenge: ours && info.awsWafChallenge,
+				akamaiOneShot:   ours && info.akamaiOneShot,
 			})
 			return sayError(s.session, fp, problem, taskID, charged)
 		case e.Kind == skipcap.KindDeadlineExceeded && e.Cause == nil:
@@ -439,6 +457,7 @@ func (s *server) wait(ctx, window context.Context, taskID, fp string, pauses *pa
 		captchaType:     info.captchaType,
 		challenge:       ours && info.challenge,
 		awsWafChallenge: ours && info.awsWafChallenge,
+		akamaiOneShot:   ours && info.akamaiOneShot,
 	}), clip(taskID, 64), nil)
 }
 

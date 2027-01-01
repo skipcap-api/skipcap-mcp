@@ -9,13 +9,11 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// Public text of the tools: docs/specs/spec-skipcap-mcp/tools.md, version v9.
-// A change here needs a new round of agent-usability-tests.md; the tests
-// compare these texts with tools.md and with testdata/tools.golden.json.
+// Public MCP tool descriptions tested against testdata/tools.golden.json.
 
-const instructions = `SkipCap solves CAPTCHAs: reCAPTCHA v2 and v3 (also Enterprise), Cloudflare Turnstile and the full-page Cloudflare check, AWS WAF token checks, hCaptcha (also Enterprise), text in images, tile grids and text questions. Flow: skipcap_solve with the type and the page values (it waits for the answer), use the answer at once, then skipcap_report good or bad. If rejected: report bad, then call skipcap_solve for the CAPTCHA now on the page. A skipcap_solve call makes at most one paid task.`
+const instructions = `SkipCap solves CAPTCHAs: reCAPTCHA v2/v3 (also Enterprise), Cloudflare Turnstile and full-page check, AWS WAF, hCaptcha (also Enterprise), Akamai Web, image text, grids and text questions. Flow: skipcap_solve with type and page values (waits for answer), use it at once, then skipcap_report good or bad. If rejected: report bad, then call skipcap_solve for the current check. Each call makes at most one paid task.`
 
-const solveDescription = `Solve one CAPTCHA and return the answer. Use it when a page shows reCAPTCHA, Cloudflare Turnstile, AWS WAF or hCaptcha, or when you have a CAPTCHA image or question. A call makes at most one paid task: none when it gets the task of the same CAPTCHA already sent, or ends before sending.
+const solveDescription = `Solve one CAPTCHA and return the answer. Use it when a page shows reCAPTCHA, Cloudflare Turnstile, AWS WAF, hCaptcha or Akamai Web, or when you have a CAPTCHA image or question. A call makes at most one paid task: none when it gets the task of the same CAPTCHA already sent, or ends before sending.
 
 Pick ` + "`type`" + `:
 - recaptcha_v2: the reCAPTCHA checkbox ("I'm not a robot"), its image challenge, or invisible reCAPTCHA v2 (data-size="invisible"), also reCAPTCHA Enterprise. Marks: class g-recaptcha, a script or iframe from google.com/recaptcha or recaptcha.net. Needs site_key and page_url.
@@ -23,6 +21,7 @@ Pick ` + "`type`" + `:
 - turnstile: a Cloudflare Turnstile widget (class cf-turnstile, script from challenges.cloudflare.com), or the full-page Cloudflare check ("Just a moment..."). Needs site_key and page_url. For the full-page check also pass page_data, and data and action if the page has them.
 - aws_waf: AWS WAF silent JS challenge (HTTP 202, x-amzn-waf-action: challenge) or interactive CAPTCHA (HTTP 405, x-amzn-waf-action: captcha, window.gokuProps). Needs page_url and proxy; pass user_agent when known. Pass key, iv and context (all three together) only when opening page_url directly does not show the check.
 - hcaptcha: hCaptcha checkbox, invisible (data-size="invisible"), or Enterprise (rqdata). Marks: class h-captcha, a script or iframe from hcaptcha.com, UUID site_key. Needs site_key and page_url; proxy is optional (recommended with rqdata).
+- akamai_web: Akamai Web challenge payload (sensor_v2, sensor_v3, sbsd, interstitial or sec_cpt). Marks: _abck, bm_sz or ak_bmsc cookies, Akamai sensor script, /_sec/cp_challenge or sbsd challenge. Needs material (with family), plus page_url and material.script_url for script flows (or sec_cpt_challenge and sec_cpt_cookie for sec_cpt). Pass user_agent, accept_language and cookies from your client when available.
 - image: distorted text in a picture. Pass the picture in image_path, image_url or image_base64.
 - grid: a picture of tiles to select. Pass the picture and instructions.
 - text: a question in words. Pass it in text.
@@ -32,7 +31,7 @@ site_key is the data-sitekey attribute of the widget, or the k= / sitekey= / ren
 
 Waits up to {WAIT} s. If the answer is not ready, the result has status "processing" and a task_id: call skipcap_get_result with it. Do not call skipcap_solve again for the same CAPTCHA.
 
-Returns the answer: text for image and text, tiles such as click:1/4/7 for grid, an aws-waf-token cookie value for aws_waf, a token for the others (and resp_key when present for Enterprise hCaptcha). A token expires soon: reCAPTCHA after 2 minutes, Turnstile after 5. If the result has user_agent, send the token with that User-Agent. After the site accepts or rejects the answer, call skipcap_report.`
+Returns the answer: text for image and text, tiles such as click:1/4/7 for grid, an aws-waf-token cookie value for aws_waf, a JSON payload string for akamai_web, or a token for the others (and resp_key when present for Enterprise hCaptcha). A token expires soon: reCAPTCHA after 2 minutes, Turnstile after 5. If the result has user_agent, send the token with that User-Agent. After the site accepts or rejects the answer, call skipcap_report.`
 
 const getResultDescription = `Get the answer of a task that skipcap_solve returned with status "processing". Waits up to {WAIT} s and returns as soon as the answer is ready. If it is still "processing", call it again with the same task_id. Free: it does not create a task.`
 
@@ -46,9 +45,9 @@ const listTypesDescription = `List the CAPTCHA types SkipCap solves, the fields 
 const solveInputSchema = `{
   "type": "object",
   "properties": {
-    "type": {"type": "string", "enum": ["recaptcha_v2", "recaptcha_v3", "turnstile", "aws_waf", "hcaptcha", "image", "grid", "text"]},
+    "type": {"type": "string", "enum": ["recaptcha_v2", "recaptcha_v3", "turnstile", "aws_waf", "hcaptcha", "akamai_web", "image", "grid", "text"]},
     "site_key": {"type": "string", "description": "recaptcha_v2, recaptcha_v3, turnstile, hcaptcha: the site key of the widget (UUID for hcaptcha)."},
-    "page_url": {"type": "string", "description": "recaptcha_v2, recaptcha_v3, turnstile, aws_waf, hcaptcha: full http(s) address of the page with the widget or check."},
+    "page_url": {"type": "string", "description": "recaptcha_v2, recaptcha_v3, turnstile, aws_waf, hcaptcha, akamai_web (required unless material.family is sec_cpt): full http(s) address of the page with the widget or check."},
     "action": {"type": "string", "description": "recaptcha_v3: required, the action passed to grecaptcha.execute, such as login. turnstile: optional data-action."},
     "data": {"type": "string", "description": "turnstile: the cData value, if the page has one."},
     "page_data": {"type": "string", "description": "turnstile on the full-page Cloudflare check: the chlPageData value."},
@@ -61,7 +60,70 @@ const solveInputSchema = `{
     "rqdata": {"type": "string", "description": "hcaptcha, optional: Enterprise rqdata challenge string when present on the page."},
     "domain": {"type": "string", "description": "hcaptcha, optional: custom API hostname, up to 253 bytes."},
     "fallback_to_actual_ua": {"type": "boolean", "description": "hcaptcha, optional: whether user_agent may fall back when it cannot be applied verbatim (default true)."},
-    "user_agent": {"type": "string", "description": "turnstile, aws_waf and hcaptcha, optional: the exact User-Agent of the browser or client that will use the token. Leave it out if you do not know it; never make one up."},
+    "user_agent": {"type": "string", "description": "turnstile, aws_waf, hcaptcha and akamai_web, optional: the exact User-Agent of the browser or client that will use the answer. Leave it out if you do not know it; never make one up."},
+    "accept_language": {"type": "string", "description": "akamai_web, optional: exact Accept-Language header of the HTTP client."},
+    "cookies": {"type": "object", "additionalProperties": {"type": "string"}, "description": "akamai_web, optional: current site cookies keyed by cookie name."},
+    "material": {
+      "type": "object",
+      "description": "akamai_web, required: client-captured Akamai challenge inputs (family is required; script flows require page_url, script_url and script/script_hash/script_units on Step 1 or context; sec_cpt requires sec_cpt_cookie and sec_cpt_challenge).",
+      "properties": {
+        "family": {"type": "string", "enum": ["sensor_v2", "sensor_v3", "sbsd", "interstitial", "sec_cpt"]},
+        "profile": {"type": "string", "maxLength": 64},
+        "script_url": {"type": "string", "description": "Required for script flows (sensor_v2, sensor_v3, sbsd, interstitial): full http(s) URL of the challenge script without userinfo."},
+        "client_ip": {"type": "string"},
+        "abck": {"type": "string"},
+        "bmsz": {"type": "string"},
+        "sbsd_o": {"type": "string"},
+        "uuid": {"type": "string"},
+        "script": {"type": "string"},
+        "script_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "context": {"type": "string"},
+        "script_units": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "properties": {"src": {"type": "string", "maxLength": 4096}, "code": {"type": "string"}},
+            "required": ["src", "code"]
+          }
+        },
+        "xhr_overrides": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "properties": {
+              "url_contains": {"type": "string", "minLength": 1, "maxLength": 2048},
+              "status": {"type": "integer", "minimum": 100, "maximum": 599},
+              "body": {"type": "string"},
+              "content_type": {"type": "string", "maxLength": 256}
+            },
+            "required": ["url_contains", "status", "body"]
+          }
+        },
+        "sec_cpt_challenge": {
+          "type": "object",
+          "properties": {
+            "token": {"type": "string", "minLength": 1, "maxLength": 8192},
+            "timestamp": {"type": "integer", "minimum": 1},
+            "nonce": {"type": "string", "minLength": 1, "maxLength": 8192},
+            "difficulty": {"type": "integer", "minimum": 1, "maximum": 50000},
+            "count": {"type": "integer", "minimum": 1, "maximum": 4},
+            "timeout_ms": {"type": "integer", "minimum": 0, "maximum": 5000},
+            "duration_sec": {"type": "integer", "minimum": 0, "maximum": 30},
+            "cpu": {"type": "boolean", "const": false, "description": "Must be omitted or false."}
+          },
+          "required": ["token", "timestamp", "nonce", "difficulty", "count"]
+        },
+        "sec_cpt_cookie": {"type": "string", "maxLength": 65536},
+        "timer_ticks": {"type": "integer", "minimum": 0},
+        "mouse_rounds": {"type": "integer", "minimum": 0},
+        "interaction_rounds": {"type": "integer", "minimum": 0},
+        "capture_aux_xhr": {"type": "boolean"},
+        "emit_judge_probe": {"type": "boolean"}
+      },
+      "required": ["family"]
+    },
     "proxy": {
       "type": "object",
       "description": "aws_waf: required. recaptcha_v2, turnstile and hcaptcha: optional (recommended for hcaptcha Enterprise rqdata), when the site must see the same IP address as your browser.",

@@ -22,6 +22,8 @@ func nextAfterAnswer(captchaType string) string {
 		return "put the token into the page and submit the form. When the site has answered, call skipcap_report: good if it accepted the answer, bad if it rejected it."
 	case "aws_waf":
 		return "set the returned answer as the aws-waf-token cookie for the site and reload or resend your request through the same proxy and User-Agent. When the site has answered, call skipcap_report: good if it accepted the cookie, bad if it rejected it."
+	case "akamai_web":
+		return "send the returned JSON payload in your next request to the page or API, keeping your client IP, headers and cookies aligned, and call skipcap_report: good if the site accepted it, bad if it rejected it."
 	}
 	return "use the answer on the page at once. When the site has answered, call skipcap_report: good if it accepted the answer, bad if it rejected it."
 }

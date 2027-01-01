@@ -60,9 +60,9 @@
     {
       "id": "akamai",
       "name": "Akamai Bot Manager",
-      "status": "beta",
-      "operation": null,
-      "task_type": null
+      "status": "available",
+      "operation": "POST /api/solve",
+      "task_type": "akamai_web"
     }
   ]
 }

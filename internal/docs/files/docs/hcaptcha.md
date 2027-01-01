@@ -204,7 +204,10 @@ def main() -> None:
             data = wait_for_result(session, str(data["task_id"]))
 
         if data.get("status") != "completed":
-            raise RuntimeError(f"Task failed: {data}")
+            err = data.get("error") or {}
+            raise RuntimeError(
+                f"Task failed ({err.get('code') or data.get('status')}, task_id={data.get('task_id')})"
+            )
 
         token = str(data["answer"])
         task_id = str(data["task_id"])
@@ -269,7 +272,10 @@ def solve_hcaptcha(site_key: str, website_url: str, user_agent: str) -> dict[str
             if data.get("status") != "processing":
                 break
     if data.get("status") != "completed":
-        raise RuntimeError(f"hCaptcha task failed: {data}")
+        err = data.get("error") or {}
+        raise RuntimeError(
+            f"hCaptcha task failed ({err.get('code') or data.get('status')}, task_id={data.get('task_id')})"
+        )
     return data
 
 

@@ -17,9 +17,7 @@ Every type SkipCap solves, with its status. The same list as JSON: https://skipc
 - Image CAPTCHA (`normal_image`): Available. Task type `image`.
 - AWS WAF token (`aws_waf`): Available. Task type `aws_waf`.
 - hCaptcha token (`hcaptcha`): Available. Task type `hcaptcha`.
-- Akamai Bot Manager (`akamai`): On request.
-
-Some types are available on request. To get access, email support@skipcap.io with your account email, the type you need, the sites and the approximate volume.
+- Akamai Bot Manager (`akamai`): Available. Task type `akamai_web`.
 
 ## Type pages
 
@@ -29,7 +27,7 @@ Some types are available on request. To get access, email support@skipcap.io wit
 - [Image CAPTCHA](https://skipcap.io/en/captcha-solver-api/image-captcha) (Available): Send a CAPTCHA image in base64 and get its text back. Image-to-text CAPTCHA API for distorted characters; with calc, math CAPTCHAs return the result.
 - [AWS WAF](https://skipcap.io/en/captcha-solver-api/aws-waf) (Available): Get an aws-waf-token cookie for AWS WAF JavaScript challenges and CAPTCHA pages over REST using your proxy and matching User-Agent.
 - [hCaptcha](https://skipcap.io/en/captcha-solver-api/hcaptcha) (Available): Solve hCaptcha checkbox, invisible, and Enterprise challenges over REST. Proxyless by default with optional proxy support and matching User-Agent.
-- [Akamai Bot Manager](https://skipcap.io/en/captcha-solver-api/akamai) (On request): How to tell that a site runs Akamai Bot Manager by the _abck cookie and “Access Denied” pages, which checks SkipCap covers and how to get access.
+- [Akamai Bot Manager](https://skipcap.io/en/captcha-solver-api/akamai) (Available): Solve Akamai Bot Manager web checks (sensor_v3, sensor_v2, sbsd, interstitial, sec_cpt) via REST. Send page_url and material to POST /api/solve.
 
 ## Get started
 
@@ -86,7 +84,7 @@ Once you have used the answer on your site, send `POST /api/report` with the `ta
 - **TypeScript / Node.js** (Node.js 22.12+ (ESM)) — [GitHub](https://github.com/skipcap-api/skipcap-typescript) · [npm](https://www.npmjs.com/package/skipcap): `npm install skipcap`
 - **Go** (Go 1.26+) — [GitHub](https://github.com/skipcap-api/skipcap-go) · [pkg.go.dev](https://pkg.go.dev/github.com/skipcap-api/skipcap-go): `go get github.com/skipcap-api/skipcap-go`
 - **PHP** (PHP 8.3+ (PSR-18)) — [GitHub](https://github.com/skipcap-api/skipcap-php) · [Packagist](https://packagist.org/packages/skipcap/skipcap): `composer require skipcap/skipcap`
-- **Rust** (Rust 1.85+ (tokio + reqwest)) — [GitHub](https://github.com/skipcap-api/skipcap-rust): `skipcap = { git = "https://github.com/skipcap-api/skipcap-rust", tag = "v0.3.0" }`
+- **Rust** (Rust 1.85+ (tokio + reqwest)) — [GitHub](https://github.com/skipcap-api/skipcap-rust): `skipcap = { git = "https://github.com/skipcap-api/skipcap-rust", tag = "v0.4.0" }`
 
 ## Documentation
 
@@ -100,7 +98,8 @@ Once you have used the answer on your site, send `POST /api/report` with the `ta
 - [Cloudflare challenge page](https://skipcap.io/docs/cloudflare-challenge.md): Solve the Cloudflare “Just a moment…” page through an API: capture turnstile.render in your browser, send a turnstile task with page_data, return the token.
 - [AWS WAF guide](https://skipcap.io/docs/aws-waf.md): How to detect AWS WAF HTTP 202 challenges and HTTP 405 CAPTCHAs, obtain aws-waf-token via your proxy, and apply the cookie with matching User-Agent.
 - [hCaptcha guide](https://skipcap.io/docs/hcaptcha.md): How to detect hCaptcha checkbox, invisible, and Enterprise widgets, request a token via REST with optional proxy and rqdata, and apply it in Playwright.
-- [MCP server](https://skipcap.io/docs/mcp.md): Connect the SkipCap MCP server to Claude Code, Codex, Cursor, Claude Desktop, or VS Code for reCAPTCHA, Turnstile, AWS WAF, hCaptcha, and image CAPTCHAs.
+- [Akamai guide](https://skipcap.io/docs/akamai.md): How to send Akamai Web sensor_v3, sbsd, xhr_overrides, and sec_cpt tasks to POST /api/solve in Python and apply the payload in your HTTP session.
+- [MCP server](https://skipcap.io/docs/mcp.md): Connect the SkipCap MCP server to Claude Code, Codex, Cursor, Claude Desktop, or VS Code for reCAPTCHA, Turnstile, AWS WAF, hCaptcha, Akamai Web, and image CAPTCHAs.
 - [Troubleshooting](https://skipcap.io/docs/troubleshooting.md): API error codes: what they mean and what to do
 - [OpenAPI](https://skipcap.io/openapi/public-v1.yaml): every operation, field and response of the API
 - [Capabilities](https://skipcap.io/agent-docs/capabilities.json): every type and its status as JSON

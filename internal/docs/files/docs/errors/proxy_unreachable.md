@@ -6,7 +6,7 @@ The proxy did not respond
 
 The task ended with `failed`: the proxy in `options.proxy` did not respond or refused the connection. Such a task is free while the free-failure allowance holds; beyond that it is charged as usual. The `billing` field of the answer shows whether the task was charged. If the task was not charged, `billing` has `charged: false` and `reason: client_proxy_failure`; over the limit it has `reason: client_proxy_failure_limit` and `charged: true`.
 
-The JSON API can also return this code in `error.message` of a [task that ended with an error](https://skipcap.io/docs/troubleshooting.md).
+When a task ends because the supplied proxy failed (HTTP 200, `status: failed`), `error.code` is `proxy_unreachable` — carrying `ERROR_BAD_PROXY` in `error.message` for CAPTCHA tasks, or explanatory prose and `error.akamai_failure.code` (`proxy_unreachable`) for `akamai_web` ([details](https://skipcap.io/docs/troubleshooting.md)).
 
 ## What to do
 

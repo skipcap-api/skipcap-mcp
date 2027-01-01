@@ -64,6 +64,7 @@ type taskInfo struct {
 	captchaType     string
 	challenge       bool
 	awsWafChallenge bool
+	akamaiOneShot   bool
 	fingerprint     string
 }
 
@@ -88,10 +89,14 @@ func fingerprint(args solveArgs, image []byte) string {
 	}
 	proxy, _ := args.proxy()
 	args.Proxy = nil
+	mat, _ := args.akamaiMaterial()
+	args.Material = nil
+	args.Cookies = cleanCookies(args.Cookies)
 	body, _ := json.Marshal(struct {
-		Args  solveArgs
-		Proxy *skipcap.TaskProxy
-	}{args, proxy})
+		Args     solveArgs
+		Proxy    *skipcap.TaskProxy
+		Material *skipcap.AkamaiMaterial `json:",omitempty"`
+	}{args, proxy, mat})
 	sum := sha256.Sum256(body)
 	return hex.EncodeToString(sum[:])
 }

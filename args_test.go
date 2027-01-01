@@ -52,7 +52,7 @@ func TestArgumentChecks(t *testing.T) {
 		{`{"type":"recaptcha_v2","site_key":"6Lx"}`, "invalid_arguments", "recaptcha_v2 needs page_url."},
 		{`{"type":"recaptcha_v3","site_key":"6Lx","page_url":"https://example.com/"}`, "invalid_arguments", "recaptcha_v3 needs action."},
 		{`{"type":"recaptcha_v2","site_key":"6Lx","page_url":"example.com/login"}`, "invalid_arguments", "page_url must be the full address"},
-		{`{"type":"recaptcha_v2","site_key":"6Lx","page_url":"https://example.com/","user_agent":"Mozilla/5.0"}`, "invalid_arguments", "user_agent is a field of turnstile, aws_waf and hcaptcha, not of recaptcha_v2"},
+		{`{"type":"recaptcha_v2","site_key":"6Lx","page_url":"https://example.com/","user_agent":"Mozilla/5.0"}`, "invalid_arguments", "user_agent is a field of turnstile, aws_waf, hcaptcha and akamai_web, not of recaptcha_v2"},
 		{`{"type":"recaptcha_v3","site_key":"6Lx","page_url":"https://e.com/","action":"a","proxy":{"type":"http","host":"p.example.com","port":80}}`, "invalid_arguments", "proxy is a field of recaptcha_v2, turnstile, aws_waf and hcaptcha"},
 		{`{"type":"image","image_path":"/a.png","image_url":"https://e.com/a.png"}`, "invalid_arguments", "exactly one of image_path, image_url and image_base64"},
 		{`{"type":"grid","image_path":"/a.png"}`, "invalid_arguments", "grid needs instructions."},
