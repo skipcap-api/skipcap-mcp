@@ -10,7 +10,7 @@ When a task ends with an error (HTTP 200, `status: failed`), the JSON API return
 
 ## What to do
 
-Set `material.family` to `sensor_v3`, `sensor_v2`, `sbsd`, `interstitial` or `sec_cpt` and pass the inputs that family requires.
+Set `material.family` to `sensor_v3`, `sbsd`, `interstitial` or `sec_cpt` and pass the inputs that family requires.
 
 ## Can I retry?
 

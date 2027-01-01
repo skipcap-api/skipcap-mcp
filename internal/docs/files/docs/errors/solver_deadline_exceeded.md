@@ -10,7 +10,7 @@ When a task ends with an error (HTTP 200, `status: failed`), the JSON API return
 
 ## What to do
 
-Send a new task with fresh page inputs; if `429` (`ERROR_RATE_LIMIT`) is returned, back off briefly before you retry (on `GET /api/result`, respect `Retry-After`). If the timeout persists for the same URL, check script sizes, response overrides, and challenge inputs before contacting support.
+Send a new task with fresh page inputs; if `429` (`ERROR_RATE_LIMIT`) is returned, back off briefly before you retry (honor `Retry-After` whenever present). If the timeout persists for the same URL, check script sizes, response overrides, and challenge inputs before contacting support.
 
 ## Can I retry?
 

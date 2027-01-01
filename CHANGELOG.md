@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.1
+
+Updated embedded Akamai Web documentation and `llms.txt` index.
+
+- Refresh `docs/akamai.md`, error guidance (`solver_deadline_exceeded`,
+  `unsupported_flow_family`), and `llms.txt` for `akamai_web`: document optional
+  `misses` output, unified `material.script_units` across `context` steps,
+  HTTP `200`/`428` challenge parsing, `Retry-After` handling on
+  `ERROR_RATE_LIMIT`, and runnable `curl_cffi` Python examples while removing
+  stale `sensor_v2` prose.
+
 ## 0.4.0
 
 Akamai Web support and refreshed embedded documentation.

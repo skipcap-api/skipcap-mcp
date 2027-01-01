@@ -27,7 +27,7 @@ Every type SkipCap solves, with its status. The same list as JSON: https://skipc
 - [Image CAPTCHA](https://skipcap.io/en/captcha-solver-api/image-captcha) (Available): Send a CAPTCHA image in base64 and get its text back. Image-to-text CAPTCHA API for distorted characters; with calc, math CAPTCHAs return the result.
 - [AWS WAF](https://skipcap.io/en/captcha-solver-api/aws-waf) (Available): Get an aws-waf-token cookie for AWS WAF JavaScript challenges and CAPTCHA pages over REST using your proxy and matching User-Agent.
 - [hCaptcha](https://skipcap.io/en/captcha-solver-api/hcaptcha) (Available): Solve hCaptcha checkbox, invisible, and Enterprise challenges over REST. Proxyless by default with optional proxy support and matching User-Agent.
-- [Akamai Bot Manager](https://skipcap.io/en/captcha-solver-api/akamai) (Available): Solve Akamai Bot Manager web checks (sensor_v3, sensor_v2, sbsd, interstitial, sec_cpt) via REST. Send page_url and material to POST /api/solve.
+- [Akamai Bot Manager](https://skipcap.io/en/captcha-solver-api/akamai) (Available): Solve Akamai Bot Manager web checks (sensor_v3, sbsd, interstitial, sec_cpt) via REST. Send page_url and material to POST /api/solve.
 
 ## Get started
 
@@ -107,6 +107,7 @@ Once you have used the answer on your site, send `POST /api/report` with the `ta
 
 ## Engineering guides
 
+- [Akamai Web API: sensor_v3, sbsd, and sec_cpt in Python](https://skipcap.io/blog/akamai-web-api-guide.md): client-session script capture, curl_cffi TLS alignment, next_context chaining, and HTTP 200/428 sec_cpt proof-of-work
 - [hCaptcha token API: checkbox, invisible, and Enterprise rqdata](https://skipcap.io/blog/hcaptcha-token-api-guide.md): Proxyless vs. your own proxy, UUID site_key, resp_key, and User-Agent matching in Python and Playwright
 - [AWS WAF token API: silent HTTP 202 vs. CAPTCHA HTTP 405](https://skipcap.io/blog/aws-waf-token-api-guide.md): obtaining and replaying aws-waf-token with a matching proxy IP and User-Agent in Python and Playwright
 - [CAPTCHA API design: blocking vs long polling](https://skipcap.io/blog/polling-vs-blocking-solve-api-design.md): avoiding duplicate tasks on timeouts and HTTP 504 with wait=60 and Idempotency-Key
